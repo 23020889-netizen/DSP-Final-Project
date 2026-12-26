@@ -1,0 +1,23 @@
+# Raw & Preprocessed OpenNeuro ds004504 dataset (~5.38 GB — download via OpenNeuro/AWS S3)
+Data/
+
+# Large regenerable feature/epoch caches (exceeds or approaches GitHub file limits)
+results/epochs_250hz_f16.npy
+results/features_275_epochs.parquet
+results/hyperbrainnet_features_cache.npz
+
+# Legacy superseded Model 4 artifacts (replaced by HyperBrainNet)
+models/hybrid_eegnet_*.pt
+figures/fig_model_hybrid_eegnet_diagram.png
+figures/fig18_xai_eegnet_topomap.png
+
+# Python, Jupyter & Office temporary files
+__pycache__/
+*.py[cod]
+*.pyo
+.ipynb_checkpoints/
+~$*.docx
+~$*.pptx
+*.tmp
+.DS_Store
+Thumbs.db

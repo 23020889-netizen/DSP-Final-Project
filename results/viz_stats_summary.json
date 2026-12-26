@@ -1,0 +1,52 @@
+{
+  "alpha_mean_coherence": {
+    "AD": 0.5103,
+    "FTD": 0.4946,
+    "CN": 0.4416,
+    "n_sig_pairs_ad_vs_cn_p05": 103,
+    "n_hypoconnected_ad_lt_cn": 9
+  },
+  "theta_mean_coherence": {
+    "AD": 0.6549,
+    "FTD": 0.7345,
+    "CN": 0.7966,
+    "n_sig_pairs_ad_vs_cn_p05": 159
+  },
+  "fdr_topomap": {
+    "Delta": {
+      "n_sig_fdr_05": 3,
+      "n_sig_fdr_01": 1,
+      "top_channel": "O2",
+      "max_H": 18.21,
+      "min_p_fdr": 0.002114462564350106
+    },
+    "Theta": {
+      "n_sig_fdr_05": 19,
+      "n_sig_fdr_01": 16,
+      "top_channel": "Fz",
+      "max_H": 16.7,
+      "min_p_fdr": 0.0018737907012109645
+    },
+    "Alpha": {
+      "n_sig_fdr_05": 13,
+      "n_sig_fdr_01": 7,
+      "top_channel": "O2",
+      "max_H": 25.31,
+      "min_p_fdr": 4.170626107224962e-05
+    },
+    "Beta": {
+      "n_sig_fdr_05": 6,
+      "n_sig_fdr_01": 2,
+      "top_channel": "O2",
+      "max_H": 15.01,
+      "min_p_fdr": 0.0069351622951217
+    },
+    "Theta/Alpha": {
+      "n_sig_fdr_05": 19,
+      "n_sig_fdr_01": 19,
+      "top_channel": "O2",
+      "max_H": 29.93,
+      "min_p_fdr": 4.973735258317902e-06
+    }
+  }
+}

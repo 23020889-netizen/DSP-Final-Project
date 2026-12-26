@@ -1,0 +1,15 @@
+{
+  "n_subjects_evaluated": 88,
+  "attenuation_50hz_db_mean": 34.69,
+  "attenuation_50hz_db_sd": 4.55,
+  "snr_raw_db_mean": -18.42,
+  "snr_filt_db_mean": -10.93,
+  "delta_snr_db_mean": 7.49,
+  "delta_snr_db_sd": 0.9,
+  "deriv_logpsd_corr_mean": 0.9887,
+  "deriv_logpsd_corr_sd": 0.018,
+  "ica15_mean_rejected": 1.13,
+  "ica15_attenuation_50hz_db_mean": 39.01,
+  "ica15_delta_snr_db_mean": 10.83,
+  "ica15_deriv_corr_mean": 0.907
+}

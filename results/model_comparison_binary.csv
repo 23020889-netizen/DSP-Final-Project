@@ -1,0 +1,5 @@
+Model,AD_vs_CN_Acc,AD_vs_CN_BalAcc,AD_vs_CN_F1,AD_vs_CN_AUC,Dem_vs_CN_Acc,Dem_vs_CN_BalAcc,Dem_vs_CN_AUC
+Logistic Regression,80.0,79.93,79.83,0.8582,80.68,75.07,0.8667
+SVM (RBF),78.46,78.21,78.21,0.8621,78.41,73.38,0.8521
+Random Forest,75.38,75.1,75.1,0.8716,79.55,73.35,0.8597
+HyperBrainNet (DL),86.15,86.83,86.14,0.9157,84.09,82.88,0.9281

@@ -1,0 +1,302 @@
+{
+  "device": "cuda",
+  "model_name": "HyperBrainNet (DL)",
+  "n_total_epochs": 33258,
+  "n_features": 275,
+  "hyperbrainnet_params": {
+    "pillar1_brainnetcnn": 121999,
+    "pillar2_msrdcnet_dem": 136926,
+    "pillar2_msrdcnet_af": 135258,
+    "pillar2_total": 272184,
+    "total_effective": 394183
+  },
+  "friedman_bal_acc": {
+    "stat": 9.8125,
+    "p_value": 0.02022907488227098
+  },
+  "friedman_roc_auc": {
+    "stat": 9.72,
+    "p_value": 0.021102512414100234
+  },
+  "wilcoxon_roc_auc_holm": {
+    "HyperBrainNet vs Logistic Regression": {
+      "p_raw": 0.0625,
+      "p_holm": 0.1875
+    },
+    "HyperBrainNet vs SVM (RBF)": {
+      "p_raw": 0.0625,
+      "p_holm": 0.1875
+    },
+    "HyperBrainNet vs Random Forest": {
+      "p_raw": 0.0625,
+      "p_holm": 0.1875
+    }
+  },
+  "wilcoxon_bal_acc_holm": {
+    "HyperBrainNet vs Logistic Regression": {
+      "p_raw": 0.0625,
+      "p_holm": 0.1875
+    },
+    "HyperBrainNet vs SVM (RBF)": {
+      "p_raw": 0.0625,
+      "p_holm": 0.1875
+    },
+    "HyperBrainNet vs Random Forest": {
+      "p_raw": 0.0625,
+      "p_holm": 0.1875
+    }
+  },
+  "bootstrap_auc_3class_88subj": {
+    "HyperBrainNet vs Logistic Regression": {
+      "delta_auc": 0.1117,
+      "ci95": [
+        0.0455,
+        0.1826
+      ],
+      "p_value": 0.0006
+    },
+    "HyperBrainNet vs SVM (RBF)": {
+      "delta_auc": 0.1246,
+      "ci95": [
+        0.0573,
+        0.1969
+      ],
+      "p_value": 0.0001
+    },
+    "HyperBrainNet vs Random Forest": {
+      "delta_auc": 0.1289,
+      "ci95": [
+        0.061,
+        0.1995
+      ],
+      "p_value": 0.0001
+    }
+  },
+  "bootstrap_auc_ad_vs_cn_65subj": {
+    "HyperBrainNet vs Logistic Regression": {
+      "delta_auc": 0.0575,
+      "ci95": [
+        -0.019,
+        0.1449
+      ],
+      "p_value": 0.1506
+    },
+    "HyperBrainNet vs SVM (RBF)": {
+      "delta_auc": 0.0536,
+      "ci95": [
+        -0.0174,
+        0.1371
+      ],
+      "p_value": 0.167
+    },
+    "HyperBrainNet vs Random Forest": {
+      "delta_auc": 0.0441,
+      "ci95": [
+        -0.0222,
+        0.12
+      ],
+      "p_value": 0.2176
+    }
+  },
+  "mcnemar_3class_88subj": {
+    "HyperBrainNet vs Logistic Regression": {
+      "a_only_correct": 16,
+      "b_only_correct": 6,
+      "p_value": 0.052478790283203125
+    },
+    "HyperBrainNet vs SVM (RBF)": {
+      "a_only_correct": 15,
+      "b_only_correct": 7,
+      "p_value": 0.13380050659179688
+    },
+    "HyperBrainNet vs Random Forest": {
+      "a_only_correct": 13,
+      "b_only_correct": 8,
+      "p_value": 0.38331031799316406
+    }
+  },
+  "mcnemar_ad_vs_cn_65subj": {
+    "HyperBrainNet vs Logistic Regression": {
+      "a_only_correct": 9,
+      "b_only_correct": 5,
+      "p_value": 0.4239501953125
+    },
+    "HyperBrainNet vs SVM (RBF)": {
+      "a_only_correct": 9,
+      "b_only_correct": 4,
+      "p_value": 0.266845703125
+    },
+    "HyperBrainNet vs Random Forest": {
+      "a_only_correct": 10,
+      "b_only_correct": 3,
+      "p_value": 0.09228515625
+    }
+  },
+  "spearman_mmse": {
+    "P_Dementia_vs_MMSE": {
+      "rho": -0.6172,
+      "p_value": 1.508469204370009e-10
+    },
+    "P_AD_vs_MMSE": {
+      "rho": -0.5452,
+      "p_value": 3.963958275801302e-08
+    }
+  },
+  "xai_branch_attention": {
+    "axis1_dem_vs_cn": {
+      "A1-A2 Riemannian SPD (7B)": 0.2246,
+      "CSD Surface Laplacian SPD": 0.225,
+      "CAR Microstate Dynamics": 0.1078,
+      "Static Coherence (6B)": 0.138,
+      "Static AEC + Copula (6B)": 0.1625,
+      "Spectral + Comp + CSD BP": 0.1421
+    },
+    "axis2_ad_vs_ftd": {
+      "dFC Graph Metastab (16/34s)": 0.3614,
+      "dFC Slow-Edge Metastab": 0.1832,
+      "Spectral + Comp Metastab": 0.1812,
+      "Slow Riemannian SPD": 0.1744,
+      "Slow Copula + AEC + Coh": 0.0998
+    },
+    "top_electrodes_ad": [
+      "O1",
+      "F7",
+      "C4",
+      "O2",
+      "Fp1"
+    ],
+    "top_electrodes_ftd": [
+      "O1",
+      "F7",
+      "C4",
+      "O2",
+      "P4"
+    ]
+  },
+  "multiprotocol_audit": {
+    "rep5x5_hyperbrainnet_acc": "67.73 ± 2.11%",
+    "rep5x5_hyperbrainnet_auc": "0.8480 ± 0.0131",
+    "rep5x5_msrdcnet_csd_acc": "69.77 ± 3.49%",
+    "rep5x5_msrdcnet_csd_bal": "69.17 ± 3.51%",
+    "rep5x5_msrdcnet_csd_auc": "0.8515 ± 0.0180",
+    "loso88_msrdcnet_csd_acc": 72.73,
+    "loso88_msrdcnet_csd_bal": 72.47,
+    "loso88_msrdcnet_csd_f1": 72.11,
+    "loso88_msrdcnet_csd_ftd_recall": 65.2,
+    "loso88_msrdcnet_orig_auc": 0.8663,
+    "loso88_msrdcnet_orig_af_acc": 79.7,
+    "loso88_msrdcnet_orig_af_auc": 0.826
+  },
+  "results_3class": [
+    {
+      "Model": "Logistic Regression",
+      "Epoch_Acc_MeanSD": "51.67 ± 7.39",
+      "Subj_Acc_MeanSD": "60.13 ± 12.16",
+      "Subj_BalAcc_MeanSD": "57.65 ± 12.33",
+      "Subj_F1_MeanSD": "55.33 ± 14.58",
+      "Subj_Sens_MeanSD": "57.65 ± 12.33",
+      "Subj_Spec_MeanSD": "79.50 ± 5.66",
+      "Subj_AUC_MeanSD": "0.7489 ± 0.1021",
+      "OOF_Subj_Acc": 60.23,
+      "OOF_Subj_BalAcc": 57.73,
+      "OOF_Subj_F1": 57.62,
+      "OOF_Subj_AUC": 0.7493,
+      "Recall_AD": 69.4,
+      "Recall_FTD": 34.8,
+      "Recall_CN": 69.0
+    },
+    {
+      "Model": "SVM (RBF)",
+      "Epoch_Acc_MeanSD": "53.15 ± 7.47",
+      "Subj_Acc_MeanSD": "62.42 ± 8.00",
+      "Subj_BalAcc_MeanSD": "58.28 ± 7.49",
+      "Subj_F1_MeanSD": "54.97 ± 11.39",
+      "Subj_Sens_MeanSD": "58.28 ± 7.49",
+      "Subj_Spec_MeanSD": "79.85 ± 3.79",
+      "Subj_AUC_MeanSD": "0.7298 ± 0.0998",
+      "OOF_Subj_Acc": 62.5,
+      "OOF_Subj_BalAcc": 58.46,
+      "OOF_Subj_F1": 56.88,
+      "OOF_Subj_AUC": 0.7363,
+      "Recall_AD": 77.8,
+      "Recall_FTD": 21.7,
+      "Recall_CN": 75.9
+    },
+    {
+      "Model": "Random Forest",
+      "Epoch_Acc_MeanSD": "54.37 ± 6.95",
+      "Subj_Acc_MeanSD": "65.82 ± 4.81",
+      "Subj_BalAcc_MeanSD": "62.02 ± 5.93",
+      "Subj_F1_MeanSD": "59.15 ± 9.79",
+      "Subj_Sens_MeanSD": "62.02 ± 5.93",
+      "Subj_Spec_MeanSD": "81.68 ± 2.70",
+      "Subj_AUC_MeanSD": "0.7388 ± 0.0855",
+      "OOF_Subj_Acc": 65.91,
+      "OOF_Subj_BalAcc": 61.98,
+      "OOF_Subj_F1": 60.93,
+      "OOF_Subj_AUC": 0.7321,
+      "Recall_AD": 80.6,
+      "Recall_FTD": 26.1,
+      "Recall_CN": 79.3
+    },
+    {
+      "Model": "HyperBrainNet (DL)",
+      "Epoch_Acc_MeanSD": "Multi-Crop/Subj",
+      "Subj_Acc_MeanSD": "71.57 ± 4.03",
+      "Subj_BalAcc_MeanSD": "70.93 ± 5.18",
+      "Subj_F1_MeanSD": "69.91 ± 4.96",
+      "Subj_Sens_MeanSD": "70.93 ± 5.18",
+      "Subj_Spec_MeanSD": "85.70 ± 2.06",
+      "Subj_AUC_MeanSD": "0.8708 ± 0.0700",
+      "OOF_Subj_Acc": 71.59,
+      "OOF_Subj_BalAcc": 71.25,
+      "OOF_Subj_F1": 70.66,
+      "OOF_Subj_AUC": 0.861,
+      "Recall_AD": 66.7,
+      "Recall_FTD": 60.9,
+      "Recall_CN": 86.2
+    }
+  ],
+  "results_binary": [
+    {
+      "Model": "Logistic Regression",
+      "AD_vs_CN_Acc": 80.0,
+      "AD_vs_CN_BalAcc": 79.93,
+      "AD_vs_CN_F1": 79.83,
+      "AD_vs_CN_AUC": 0.8582,
+      "Dem_vs_CN_Acc": 80.68,
+      "Dem_vs_CN_BalAcc": 75.07,
+      "Dem_vs_CN_AUC": 0.8667
+    },
+    {
+      "Model": "SVM (RBF)",
+      "AD_vs_CN_Acc": 78.46,
+      "AD_vs_CN_BalAcc": 78.21,
+      "AD_vs_CN_F1": 78.21,
+      "AD_vs_CN_AUC": 0.8621,
+      "Dem_vs_CN_Acc": 78.41,
+      "Dem_vs_CN_BalAcc": 73.38,
+      "Dem_vs_CN_AUC": 0.8521
+    },
+    {
+      "Model": "Random Forest",
+      "AD_vs_CN_Acc": 75.38,
+      "AD_vs_CN_BalAcc": 75.1,
+      "AD_vs_CN_F1": 75.1,
+      "AD_vs_CN_AUC": 0.8716,
+      "Dem_vs_CN_Acc": 79.55,
+      "Dem_vs_CN_BalAcc": 73.35,
+      "Dem_vs_CN_AUC": 0.8597
+    },
+    {
+      "Model": "HyperBrainNet (DL)",
+      "AD_vs_CN_Acc": 86.15,
+      "AD_vs_CN_BalAcc": 86.83,
+      "AD_vs_CN_F1": 86.14,
+      "AD_vs_CN_AUC": 0.9157,
+      "Dem_vs_CN_Acc": 84.09,
+      "Dem_vs_CN_BalAcc": 82.88,
+      "Dem_vs_CN_AUC": 0.9281
+    }
+  ]
+}
