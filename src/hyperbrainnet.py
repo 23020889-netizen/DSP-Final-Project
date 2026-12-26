@@ -19,7 +19,8 @@ symmetric 50/50 probability fusion:
 Includes:
   - Complete epoch-by-epoch, fold-by-fold training log collection (train_loss, val_loss,
     val_acc, val_auc, lr, epoch_time_s) with ZERO validation leakage into training!
-  - Model checkpoint saving per fold (`models/hyperbrainnet_*.pt`).
+  - Model checkpoint saving per fold (`models/hyperbrainnet_*.pt`): every ensemble seed is kept, so
+    `src/inference.py` reproduces the reported out-of-fold probabilities from the files alone.
   - Native XAI extraction: 19-electrode Input×Gradient Topomap saliency, 28-ch connectome
     channel attention, and Pillar II multi-branch attention weights.
 """
@@ -160,6 +161,32 @@ class FastMSRDCNetAxis(nn.Module):
         return out
 
 
+def pack_axis_state(model):
+    """
+    Compact CPU copy of a FastMSRDCNetAxis state: the block masks follow from `dims`, and masked-out
+    weights never reach the output, so only the active weights are kept (~0.5 MB instead of ~6 MB).
+    """
+    state = {k: v.detach().cpu().clone() for k, v in model.state_dict().items() if not k.startswith("mask_")}
+    state["W_enc.weight"] = state["W_enc.weight"][model.mask_enc.cpu().bool()]
+    state["W_lin.weight"] = state["W_lin.weight"][model.mask_lin.cpu().bool()]
+    return state
+
+
+def unpack_axis_state(state, dims):
+    """Rebuild an eval-mode FastMSRDCNetAxis from `pack_axis_state` output or from a plain state_dict."""
+    model = FastMSRDCNetAxis(dims)
+    state = dict(state)
+    for name, mask in (("W_enc.weight", model.mask_enc), ("W_lin.weight", model.mask_lin)):
+        if state[name].dim() == 1:
+            full = torch.zeros_like(mask)
+            full[mask.bool()] = state[name]
+            state[name] = full
+    state.setdefault("mask_enc", model.mask_enc)
+    state.setdefault("mask_lin", model.mask_lin)
+    model.load_state_dict(state)
+    return model.eval()
+
+
 def count_hyperbrainnet_params(feat_dict):
     """Exact effective trainable parameter breakdown across Pillar I & Pillar II."""
     m_p1 = BrainNetRDCModel(28, feat_dict["v_stat"].shape[1], feat_dict["v_dyn"].shape[1], n_out=3)
@@ -214,7 +241,7 @@ def train_pillar1_fold(
 ):
     """
     Train Pillar I (Multi-Crop Topological BrainNetCNN) on one subject-independent fold.
-    Returns (oof_subj_probs, fold_logs, xai_dict, best_checkpoint_dict).
+    Returns (oof_subj_probs, fold_logs, xai_dict, checkpoint_dict with the last-epoch weights of all seeds).
     """
     if device is None:
         device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -332,8 +359,7 @@ def train_pillar1_fold(
             full_idx = np.where(te_full == 1)[0]
             sal_ad_l.append(_compute_electrode_saliency(m, M_te_t[full_idx], Vs_te_t[full_idx], Vd_te_t[full_idx], target_class=0))
             sal_ftd_l.append(_compute_electrode_saliency(m, M_te_t[full_idx], Vs_te_t[full_idx], Vd_te_t[full_idx], target_class=1))
-        if sd == 0:
-            saved_states.append({k: v.cpu() for k, v in m.state_dict().items()})
+        saved_states.append({k: v.detach().cpu().clone() for k, v in m.state_dict().items()})
         seed_logs.extend(ep_hist)
 
     raw_avg = np.mean(preds, axis=0)
@@ -343,7 +369,10 @@ def train_pillar1_fold(
         "electrode_sal_ad": np.mean(sal_ad_l, axis=0).astype(np.float32) if sal_ad_l else None,
         "electrode_sal_ftd": np.mean(sal_ftd_l, axis=0).astype(np.float32) if sal_ftd_l else None,
     }
-    ckpt = {"state_dict": saved_states[0], "mu_m": mu_m, "sd_m": sd_m, "mu_s": mu_s, "sd_s": sd_s, "mu_d": mu_d, "sd_d": sd_d}
+    # Tensors only, so that torch.load works with its default weights_only=True
+    ckpt = {"state_dicts": saved_states}
+    for name, arr in (("mu_m", mu_m), ("sd_m", sd_m), ("mu_s", mu_s), ("sd_s", sd_s), ("mu_d", mu_d), ("sd_d", sd_d)):
+        ckpt[name] = torch.from_numpy(np.array(arr, dtype=np.float32))
     return out_probs, seed_logs, xai, ckpt
 
 
@@ -384,7 +413,7 @@ def train_pillar2_axis_fold(
     bce_val = nn.BCEWithLogitsLoss()
 
     l_ens, w_ens, seed_logs = [], [], []
-    saved_state = None
+    saved_states = []
 
     for sd in range(n_seeds):
         torch.manual_seed(seed_base + sd * 19)
@@ -436,12 +465,14 @@ def train_pillar2_axis_fold(
             lte, wte = m(Xte, b_drop=0.0, return_attn=True)
             l_ens.append(lte.cpu().numpy())
             w_ens.append(wte.mean(0).cpu().numpy())
-        if sd == 0:
-            saved_state = {k: v.cpu() for k, v in m.state_dict().items()}
+        saved_states.append(pack_axis_state(m))
         seed_logs.extend(ep_hist)
 
     probs = 1.0 / (1.0 + np.exp(-np.mean(l_ens, axis=0)))
-    ckpt = {"state_dict": saved_state, "dims": dims, "scalers": scalers}
+    ckpt = {
+        "state_dicts": saved_states, "dims": dims,
+        "scalers": [(torch.from_numpy(mu), torch.from_numpy(sd)) for mu, sd in scalers],
+    }
     return probs.astype(np.float32), seed_logs, np.mean(w_ens, axis=0).astype(np.float32), ckpt
 
 
