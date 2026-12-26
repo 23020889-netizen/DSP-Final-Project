@@ -1,0 +1,437 @@
+{
+  "config": {
+    "n_repeats": 5,
+    "n_splits": 5,
+    "split_random_states": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "n_seeds_pillar1": 3,
+    "n_seeds_pillar2": 5,
+    "epochs_pillar1": 45,
+    "epochs_pillar2": 110,
+    "svm_epoch_step": 8,
+    "device": "cpu",
+    "torch": "2.7.1+cu126",
+    "scikit_learn": "1.8.0",
+    "python": "3.13.18"
+  },
+  "repeated_5x5_cv": {
+    "Logistic Regression": {
+      "mean": {
+        "acc": 60.23,
+        "bal_acc": 59.06,
+        "macro_f1": 58.49,
+        "macro_auc": 0.754,
+        "recall_ad": 58.89,
+        "recall_ftd": 41.74,
+        "recall_cn": 76.55
+      },
+      "sd": {
+        "acc": 4.02,
+        "bal_acc": 3.68,
+        "macro_f1": 3.64,
+        "macro_auc": 0.0188,
+        "recall_ad": 7.19,
+        "recall_ftd": 3.89,
+        "recall_cn": 4.5
+      },
+      "per_repeat": [
+        {
+          "acc": 53.41,
+          "bal_acc": 52.7,
+          "macro_f1": 52.29,
+          "macro_auc": 0.7251,
+          "recall_ad": 50.0,
+          "recall_ftd": 39.13,
+          "recall_cn": 68.97
+        },
+        {
+          "acc": 62.5,
+          "bal_acc": 60.55,
+          "macro_f1": 60.08,
+          "macro_auc": 0.7551,
+          "recall_ad": 66.67,
+          "recall_ftd": 39.13,
+          "recall_cn": 75.86
+        },
+        {
+          "acc": 63.64,
+          "bal_acc": 62.23,
+          "macro_f1": 61.87,
+          "macro_auc": 0.7775,
+          "recall_ad": 63.89,
+          "recall_ftd": 43.48,
+          "recall_cn": 79.31
+        },
+        {
+          "acc": 60.23,
+          "bal_acc": 59.97,
+          "macro_f1": 59.1,
+          "macro_auc": 0.7534,
+          "recall_ad": 52.78,
+          "recall_ftd": 47.83,
+          "recall_cn": 79.31
+        },
+        {
+          "acc": 61.36,
+          "bal_acc": 59.85,
+          "macro_f1": 59.12,
+          "macro_auc": 0.7588,
+          "recall_ad": 61.11,
+          "recall_ftd": 39.13,
+          "recall_cn": 79.31
+        }
+      ]
+    },
+    "SVM (RBF)": {
+      "mean": {
+        "acc": 61.36,
+        "bal_acc": 57.76,
+        "macro_f1": 56.01,
+        "macro_auc": 0.7386,
+        "recall_ad": 72.22,
+        "recall_ftd": 21.74,
+        "recall_cn": 79.31
+      },
+      "sd": {
+        "acc": 4.47,
+        "bal_acc": 3.91,
+        "macro_f1": 3.93,
+        "macro_auc": 0.0161,
+        "recall_ad": 10.58,
+        "recall_ftd": 3.07,
+        "recall_cn": 4.22
+      },
+      "per_repeat": [
+        {
+          "acc": 55.68,
+          "bal_acc": 53.13,
+          "macro_f1": 51.63,
+          "macro_auc": 0.7104,
+          "recall_ad": 58.33,
+          "recall_ftd": 21.74,
+          "recall_cn": 79.31
+        },
+        {
+          "acc": 60.23,
+          "bal_acc": 55.86,
+          "macro_f1": 53.77,
+          "macro_auc": 0.747,
+          "recall_ad": 77.78,
+          "recall_ftd": 17.39,
+          "recall_cn": 72.41
+        },
+        {
+          "acc": 65.91,
+          "bal_acc": 61.46,
+          "macro_f1": 59.63,
+          "macro_auc": 0.75,
+          "recall_ad": 83.33,
+          "recall_ftd": 21.74,
+          "recall_cn": 79.31
+        },
+        {
+          "acc": 59.09,
+          "bal_acc": 56.13,
+          "macro_f1": 54.32,
+          "macro_auc": 0.7422,
+          "recall_ad": 63.89,
+          "recall_ftd": 21.74,
+          "recall_cn": 82.76
+        },
+        {
+          "acc": 65.91,
+          "bal_acc": 62.21,
+          "macro_f1": 60.67,
+          "macro_auc": 0.7433,
+          "recall_ad": 77.78,
+          "recall_ftd": 26.09,
+          "recall_cn": 82.76
+        }
+      ]
+    },
+    "Random Forest": {
+      "mean": {
+        "acc": 60.0,
+        "bal_acc": 56.53,
+        "macro_f1": 55.14,
+        "macro_auc": 0.7325,
+        "recall_ad": 71.11,
+        "recall_ftd": 22.61,
+        "recall_cn": 75.86
+      },
+      "sd": {
+        "acc": 1.48,
+        "bal_acc": 1.71,
+        "macro_f1": 2.55,
+        "macro_auc": 0.0194,
+        "recall_ad": 1.52,
+        "recall_ftd": 5.67,
+        "recall_cn": 2.44
+      },
+      "per_repeat": [
+        {
+          "acc": 57.95,
+          "bal_acc": 53.93,
+          "macro_f1": 50.95,
+          "macro_auc": 0.703,
+          "recall_ad": 69.44,
+          "recall_ftd": 13.04,
+          "recall_cn": 79.31
+        },
+        {
+          "acc": 61.36,
+          "bal_acc": 58.06,
+          "macro_f1": 57.09,
+          "macro_auc": 0.7298,
+          "recall_ad": 72.22,
+          "recall_ftd": 26.09,
+          "recall_cn": 75.86
+        },
+        {
+          "acc": 59.09,
+          "bal_acc": 55.98,
+          "macro_f1": 55.29,
+          "macro_auc": 0.7309,
+          "recall_ad": 69.44,
+          "recall_ftd": 26.09,
+          "recall_cn": 72.41
+        },
+        {
+          "acc": 61.36,
+          "bal_acc": 58.06,
+          "macro_f1": 57.29,
+          "macro_auc": 0.7442,
+          "recall_ad": 72.22,
+          "recall_ftd": 26.09,
+          "recall_cn": 75.86
+        },
+        {
+          "acc": 60.23,
+          "bal_acc": 56.61,
+          "macro_f1": 55.1,
+          "macro_auc": 0.7548,
+          "recall_ad": 72.22,
+          "recall_ftd": 21.74,
+          "recall_cn": 75.86
+        }
+      ]
+    },
+    "Pillar I (BrainNetCNN)": {
+      "mean": {
+        "acc": 65.23,
+        "bal_acc": 64.64,
+        "macro_f1": 64.18,
+        "macro_auc": 0.8079,
+        "recall_ad": 62.78,
+        "recall_ftd": 53.91,
+        "recall_cn": 77.24
+      },
+      "sd": {
+        "acc": 2.06,
+        "bal_acc": 1.92,
+        "macro_f1": 1.98,
+        "macro_auc": 0.0127,
+        "recall_ad": 5.05,
+        "recall_ftd": 4.96,
+        "recall_cn": 5.77
+      },
+      "per_repeat": [
+        {
+          "acc": 67.05,
+          "bal_acc": 65.75,
+          "macro_f1": 65.32,
+          "macro_auc": 0.7998,
+          "recall_ad": 66.67,
+          "recall_ftd": 47.83,
+          "recall_cn": 82.76
+        },
+        {
+          "acc": 63.64,
+          "bal_acc": 63.05,
+          "macro_f1": 62.59,
+          "macro_auc": 0.7924,
+          "recall_ad": 61.11,
+          "recall_ftd": 52.17,
+          "recall_cn": 75.86
+        },
+        {
+          "acc": 62.5,
+          "bal_acc": 62.12,
+          "macro_f1": 61.65,
+          "macro_auc": 0.8082,
+          "recall_ad": 58.33,
+          "recall_ftd": 52.17,
+          "recall_cn": 75.86
+        },
+        {
+          "acc": 67.05,
+          "bal_acc": 66.43,
+          "macro_f1": 66.41,
+          "macro_auc": 0.8253,
+          "recall_ad": 69.44,
+          "recall_ftd": 60.87,
+          "recall_cn": 68.97
+        },
+        {
+          "acc": 65.91,
+          "bal_acc": 65.87,
+          "macro_f1": 64.93,
+          "macro_auc": 0.8137,
+          "recall_ad": 58.33,
+          "recall_ftd": 56.52,
+          "recall_cn": 82.76
+        }
+      ]
+    },
+    "Pillar II (MS-RDCNet-CSD)": {
+      "mean": {
+        "acc": 68.41,
+        "bal_acc": 67.34,
+        "macro_f1": 67.4,
+        "macro_auc": 0.8482,
+        "recall_ad": 72.22,
+        "recall_ftd": 57.39,
+        "recall_cn": 72.41
+      },
+      "sd": {
+        "acc": 2.19,
+        "bal_acc": 2.26,
+        "macro_f1": 2.36,
+        "macro_auc": 0.0182,
+        "recall_ad": 3.4,
+        "recall_ftd": 5.67,
+        "recall_cn": 4.88
+      },
+      "per_repeat": [
+        {
+          "acc": 67.05,
+          "bal_acc": 66.43,
+          "macro_f1": 66.51,
+          "macro_auc": 0.8372,
+          "recall_ad": 69.44,
+          "recall_ftd": 60.87,
+          "recall_cn": 68.97
+        },
+        {
+          "acc": 65.91,
+          "bal_acc": 64.45,
+          "macro_f1": 64.52,
+          "macro_auc": 0.8386,
+          "recall_ad": 72.22,
+          "recall_ftd": 52.17,
+          "recall_cn": 68.97
+        },
+        {
+          "acc": 68.18,
+          "bal_acc": 67.28,
+          "macro_f1": 67.11,
+          "macro_auc": 0.8338,
+          "recall_ad": 69.44,
+          "recall_ftd": 56.52,
+          "recall_cn": 75.86
+        },
+        {
+          "acc": 71.59,
+          "bal_acc": 70.65,
+          "macro_f1": 71.01,
+          "macro_auc": 0.8777,
+          "recall_ad": 77.78,
+          "recall_ftd": 65.22,
+          "recall_cn": 68.97
+        },
+        {
+          "acc": 69.32,
+          "bal_acc": 67.9,
+          "macro_f1": 67.85,
+          "macro_auc": 0.8537,
+          "recall_ad": 72.22,
+          "recall_ftd": 52.17,
+          "recall_cn": 79.31
+        }
+      ]
+    },
+    "HyperBrainNet (DL)": {
+      "mean": {
+        "acc": 67.05,
+        "bal_acc": 65.98,
+        "macro_f1": 65.84,
+        "macro_auc": 0.8411,
+        "recall_ad": 68.33,
+        "recall_ftd": 53.04,
+        "recall_cn": 76.55
+      },
+      "sd": {
+        "acc": 1.8,
+        "bal_acc": 2.08,
+        "macro_f1": 2.24,
+        "macro_auc": 0.0163,
+        "recall_ad": 2.48,
+        "recall_ftd": 7.14,
+        "recall_cn": 4.5
+      },
+      "per_repeat": [
+        {
+          "acc": 64.77,
+          "bal_acc": 63.45,
+          "macro_f1": 63.33,
+          "macro_auc": 0.8323,
+          "recall_ad": 66.67,
+          "recall_ftd": 47.83,
+          "recall_cn": 75.86
+        },
+        {
+          "acc": 65.91,
+          "bal_acc": 64.6,
+          "macro_f1": 64.19,
+          "macro_auc": 0.8235,
+          "recall_ad": 66.67,
+          "recall_ftd": 47.83,
+          "recall_cn": 79.31
+        },
+        {
+          "acc": 67.05,
+          "bal_acc": 66.05,
+          "macro_f1": 65.77,
+          "macro_auc": 0.8369,
+          "recall_ad": 66.67,
+          "recall_ftd": 52.17,
+          "recall_cn": 79.31
+        },
+        {
+          "acc": 69.32,
+          "bal_acc": 68.8,
+          "macro_f1": 69.0,
+          "macro_auc": 0.8661,
+          "recall_ad": 72.22,
+          "recall_ftd": 65.22,
+          "recall_cn": 68.97
+        },
+        {
+          "acc": 68.18,
+          "bal_acc": 66.98,
+          "macro_f1": 66.93,
+          "macro_auc": 0.8469,
+          "recall_ad": 69.44,
+          "recall_ftd": 52.17,
+          "recall_cn": 79.31
+        }
+      ]
+    }
+  },
+  "loso_88": {
+    "Pillar II (MS-RDCNet-CSD)": {
+      "acc": 72.73,
+      "bal_acc": 72.77,
+      "macro_f1": 72.29,
+      "macro_auc": 0.869,
+      "recall_ad": 69.44,
+      "recall_ftd": 69.57,
+      "recall_cn": 79.31
+    }
+  }
+}

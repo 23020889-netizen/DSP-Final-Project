@@ -10,7 +10,7 @@ Writes results/multiprotocol_audit.json, which notebook 04 copies into ml_dl_sta
 Finished jobs are kept in results/multiprotocol_cache/, so an interrupted run resumes.
 
 Command line:  python -m src.multiprotocol [--jobs 4] [--loso-full]
-CPU, 4 cores: roughly 1 hour, plus about 1 hour for --loso-full.
+CPU, 3 workers: about 45 minutes without --loso-full, which trains 88 more Pillar I folds.
 """
 
 import argparse
