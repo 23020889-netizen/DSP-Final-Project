@@ -139,7 +139,7 @@ def _slug(model):
     return "".join(c if c.isalnum() else "_" for c in model.lower())
 
 
-def run_protocols(results_dir, n_jobs=1, loso_full=False, device=None):
+def run_protocols(results_dir, n_jobs=1, loso_full=False, device=None, gpu_jobs=3):
     t0 = time.time()
     device = device or torch.device("cuda" if torch.cuda.is_available() else "cpu")
     feat = extract_or_load_hyperbrainnet_features(results_dir)
@@ -184,8 +184,9 @@ def run_protocols(results_dir, n_jobs=1, loso_full=False, device=None):
             for m, s, (tr, te, seed_base) in batch
         )
 
-    # A single GPU is shared badly by several processes: train the networks there one at a time.
-    launch([j for j in todo if j[0] not in BASELINES], 1 if device.type == "cuda" else n_jobs)
+    # Several tiny-network workers (default 3) keep a laptop GPU in P0 boost without exceeding VRAM.
+    nn_workers = max(1, gpu_jobs) if device.type == "cuda" else n_jobs
+    launch([j for j in todo if j[0] not in BASELINES], nn_workers)
     launch([j for j in todo if j[0] in BASELINES], n_jobs)
 
     def collect(model, split_names, split_map):
@@ -229,12 +230,13 @@ def main():
     ap.add_argument("--data-dir", default=os.environ.get("DSP_DATA_DIR", "Data"))
     ap.add_argument("--results-dir", default="results")
     ap.add_argument("--jobs", type=int, default=max(1, (os.cpu_count() or 2) - 1))
+    ap.add_argument("--gpu-jobs", type=int, default=3, help="concurrent workers sharing one CUDA device")
     ap.add_argument("--loso-full", action="store_true", help="also run LOSO for Pillar I and the fused model")
     ap.add_argument("--device", choices=["cpu", "cuda"], default=None)
     a = ap.parse_args()
     build_epoch_cache(a.data_dir, a.results_dir)
     run_protocols(a.results_dir, n_jobs=a.jobs, loso_full=a.loso_full,
-                  device=torch.device(a.device) if a.device else None)
+                  device=torch.device(a.device) if a.device else None, gpu_jobs=a.gpu_jobs)
 
 
 if __name__ == "__main__":

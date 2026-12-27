@@ -1,0 +1,252 @@
+{
+  "protocol": "Exact paired Stratified Group 5-Fold CV (identical subject splits for Raw-DSP and Derivatives; 0% subject leakage)",
+  "raw_dsp_pipeline": "Data/sub-0XX/eeg/*.set -> Notch 50 Hz (Q=30) -> Butterworth 4th-order 0.5-45 Hz SOS -> CAR -> Auto FastICA (15 comp, |r|>=0.65 vs Fp1/Fp2, max 2) -> Resample 250 Hz + 4s 50% epoching (PTP<=300 uV)",
+  "derivatives_pipeline": "Data/derivatives/sub-0XX/eeg/*.set (Miltiadous et al. 2023: Butterworth 0.5-45 Hz + A1-A2 re-ref + ASR + RunICA/ICLabel) -> Resample 250 Hz + 4s 50% epoching (PTP<=300 uV)",
+  "device": "cuda",
+  "self_filtered_raw_dsp": {
+    "n_epochs": 34220,
+    "three_class_88": {
+      "Logistic Regression": {
+        "acc": 63.64,
+        "bal_acc": 60.88,
+        "macro_f1": 59.9,
+        "macro_auc": 0.7667,
+        "recall_ad": 69.4,
+        "recall_ftd": 30.4,
+        "recall_cn": 82.8
+      },
+      "SVM (RBF)": {
+        "acc": 64.77,
+        "bal_acc": 60.76,
+        "macro_f1": 58.77,
+        "macro_auc": 0.7641,
+        "recall_ad": 77.8,
+        "recall_ftd": 21.7,
+        "recall_cn": 82.8
+      },
+      "Random Forest": {
+        "acc": 63.64,
+        "bal_acc": 60.28,
+        "macro_f1": 57.65,
+        "macro_auc": 0.7677,
+        "recall_ad": 69.4,
+        "recall_ftd": 21.7,
+        "recall_cn": 89.7
+      },
+      "Pillar I (BrainNetCNN)": {
+        "acc": 61.36,
+        "bal_acc": 60.15,
+        "macro_f1": 59.64,
+        "macro_auc": 0.7778,
+        "recall_ad": 61.1,
+        "recall_ftd": 43.5,
+        "recall_cn": 75.9
+      },
+      "Pillar II (MS-RDCNet-CSD)": {
+        "acc": 70.45,
+        "bal_acc": 68.16,
+        "macro_f1": 68.61,
+        "macro_auc": 0.8374,
+        "recall_ad": 83.3,
+        "recall_ftd": 52.2,
+        "recall_cn": 69.0
+      },
+      "HyperBrainNet (DL)": {
+        "acc": 65.91,
+        "bal_acc": 63.85,
+        "macro_f1": 63.61,
+        "macro_auc": 0.8239,
+        "recall_ad": 72.2,
+        "recall_ftd": 43.5,
+        "recall_cn": 75.9
+      }
+    },
+    "ad_vs_cn_65": {
+      "Logistic Regression": {
+        "acc": 83.08,
+        "bal_acc": 83.05,
+        "macro_f1": 82.93,
+        "roc_auc": 0.8927
+      },
+      "SVM (RBF)": {
+        "acc": 81.54,
+        "bal_acc": 82.33,
+        "macro_f1": 81.53,
+        "roc_auc": 0.8726
+      },
+      "Random Forest": {
+        "acc": 78.46,
+        "bal_acc": 79.89,
+        "macro_f1": 78.42,
+        "roc_auc": 0.8477
+      },
+      "Pillar I (BrainNetCNN)": {
+        "acc": 83.08,
+        "bal_acc": 84.39,
+        "macro_f1": 83.06,
+        "roc_auc": 0.8985
+      },
+      "Pillar II (MS-RDCNet-CSD)": {
+        "acc": 84.62,
+        "bal_acc": 84.43,
+        "macro_f1": 84.43,
+        "roc_auc": 0.9511
+      },
+      "HyperBrainNet (DL)": {
+        "acc": 87.69,
+        "bal_acc": 88.89,
+        "macro_f1": 87.69,
+        "roc_auc": 0.9406
+      }
+    },
+    "dem_vs_cn_88": {
+      "Logistic Regression": {
+        "acc": 81.82,
+        "bal_acc": 79.43,
+        "macro_f1": 79.43,
+        "roc_auc": 0.8942
+      },
+      "SVM (RBF)": {
+        "acc": 82.95,
+        "bal_acc": 82.03,
+        "macro_f1": 81.18,
+        "roc_auc": 0.8831
+      },
+      "Random Forest": {
+        "acc": 78.41,
+        "bal_acc": 73.38,
+        "macro_f1": 74.35,
+        "roc_auc": 0.865
+      },
+      "HyperBrainNet (DL)": {
+        "acc": 79.55,
+        "bal_acc": 77.73,
+        "macro_f1": 77.24,
+        "roc_auc": 0.8901
+      }
+    }
+  },
+  "official_derivatives": {
+    "n_epochs": 33258,
+    "three_class_88": {
+      "Logistic Regression": {
+        "acc": 60.23,
+        "bal_acc": 57.73,
+        "macro_f1": 57.62,
+        "macro_auc": 0.7493,
+        "recall_ad": 69.4,
+        "recall_ftd": 34.8,
+        "recall_cn": 69.0
+      },
+      "SVM (RBF)": {
+        "acc": 62.5,
+        "bal_acc": 58.46,
+        "macro_f1": 56.88,
+        "macro_auc": 0.7363,
+        "recall_ad": 77.8,
+        "recall_ftd": 21.7,
+        "recall_cn": 75.9
+      },
+      "Random Forest": {
+        "acc": 65.91,
+        "bal_acc": 61.98,
+        "macro_f1": 60.93,
+        "macro_auc": 0.7321,
+        "recall_ad": 80.6,
+        "recall_ftd": 26.1,
+        "recall_cn": 79.3
+      },
+      "Pillar I (BrainNetCNN)": {
+        "acc": 68.18,
+        "bal_acc": 68.85,
+        "macro_f1": 68.08,
+        "macro_auc": 0.8333,
+        "recall_ad": 61.1,
+        "recall_ftd": 69.6,
+        "recall_cn": 75.9
+      },
+      "Pillar II (MS-RDCNet-CSD)": {
+        "acc": 67.05,
+        "bal_acc": 65.3,
+        "macro_f1": 65.41,
+        "macro_auc": 0.8625,
+        "recall_ad": 72.2,
+        "recall_ftd": 47.8,
+        "recall_cn": 75.9
+      },
+      "HyperBrainNet (DL)": {
+        "acc": 68.18,
+        "bal_acc": 68.02,
+        "macro_f1": 67.47,
+        "macro_auc": 0.8651,
+        "recall_ad": 63.9,
+        "recall_ftd": 60.9,
+        "recall_cn": 79.3
+      }
+    },
+    "ad_vs_cn_65": {
+      "Logistic Regression": {
+        "acc": 80.0,
+        "bal_acc": 79.93,
+        "macro_f1": 79.83,
+        "roc_auc": 0.8582
+      },
+      "SVM (RBF)": {
+        "acc": 78.46,
+        "bal_acc": 78.21,
+        "macro_f1": 78.21,
+        "roc_auc": 0.8621
+      },
+      "Random Forest": {
+        "acc": 75.38,
+        "bal_acc": 75.1,
+        "macro_f1": 75.1,
+        "roc_auc": 0.8716
+      },
+      "Pillar I (BrainNetCNN)": {
+        "acc": 84.62,
+        "bal_acc": 85.44,
+        "macro_f1": 84.61,
+        "roc_auc": 0.909
+      },
+      "Pillar II (MS-RDCNet-CSD)": {
+        "acc": 86.15,
+        "bal_acc": 86.49,
+        "macro_f1": 86.1,
+        "roc_auc": 0.8985
+      },
+      "HyperBrainNet (DL)": {
+        "acc": 87.69,
+        "bal_acc": 88.22,
+        "macro_f1": 87.67,
+        "roc_auc": 0.9119
+      }
+    },
+    "dem_vs_cn_88": {
+      "Logistic Regression": {
+        "acc": 80.68,
+        "bal_acc": 75.07,
+        "macro_f1": 76.53,
+        "roc_auc": 0.8667
+      },
+      "SVM (RBF)": {
+        "acc": 78.41,
+        "bal_acc": 73.38,
+        "macro_f1": 74.35,
+        "roc_auc": 0.8521
+      },
+      "Random Forest": {
+        "acc": 79.55,
+        "bal_acc": 73.35,
+        "macro_f1": 74.86,
+        "roc_auc": 0.8597
+      },
+      "HyperBrainNet (DL)": {
+        "acc": 81.82,
+        "bal_acc": 79.43,
+        "macro_f1": 79.43,
+        "roc_auc": 0.9188
+      }
+    }
+  }
+}

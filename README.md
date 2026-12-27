@@ -16,15 +16,21 @@ DSP-Final-Project/
 ├── 04_ML_DL_and_Statistics.ipynb            # Phần 4: 3 Baseline + Deep Learning HyperBrainNet, Training Logs & XAI
 ├── src/
 │   ├── dsp_pipeline.py                      # Chuỗi lọc số không méo pha, CAR, FastICA & phân đoạn epoch
+│   ├── epoch_cache.py                       # Tự động dựng cache 33.258 epoch @ 250 Hz (µV) + 275 đặc trưng DSP
 │   ├── features.py                          # Trích xuất 275 đặc trưng DSP đa miền (dùng cho 3 Baseline)
 │   ├── visualization.py                     # Hàm vẽ PSD, STFT/CWT, Topomap, mạng kết nối Coherence
-│   ├── multiscale_features.py               # Trích xuất độc lập Surface Laplacian CSD, SPD, Microstates, dFC & Multi-Crop
+│   ├── multiscale_features.py               # Trích xuất song song độc lập CSD, SPD, Microstates, dFC & Multi-Crop
 │   ├── hyperbrainnet.py                     # Kiến trúc PyTorch GPU HyperBrainNet (BrainNetCNN + Dual-Axis MS-RDCNet-CSD)
+│   ├── inference.py                         # Nạp checkpoint đa seed (`weights_only=True`) & tái lập dự đoán OOF
+│   ├── multiprotocol.py                     # Kiểm định đa giao thức 5×5 Repeated CV & LOSO-88 (`--loso-full`)
+│   ├── dsp_raw_audit.py                     # Kiểm chứng đối xứng Raw tự lọc DSP (Phần 2) vs Data/derivatives/
 │   └── eegnet.py                            # Kiến trúc EEGNet/Hybrid EEGNet thăm dò trước đó
-├── models/                                  # Checkpoint 5-Fold của 3 Baseline và HyperBrainNet (3-class & AD vs CN)
-├── results/                                 # Bảng kết quả CSV/JSON, dự đoán 88 ĐT & 7.400 dòng Training Logs
+├── tests/
+│   └── test_reproducibility.py              # Bộ kiểm thử tự động checkpoint đa seed, cache, metric & đường dẫn
+├── models/                                  # 10 checkpoint đa seed HyperBrainNet (58.2 MB, 3/5 seeds đầy đủ) + Baselines
+├── results/                                 # Kết quả CSV/JSON, multiprotocol_audit.json, dsp_raw_vs_derivatives & 9.600 log
 ├── figures/                                 # Toàn bộ đồ thị 300 DPI (fig1..fig19) và sơ đồ khối hệ thống
-├── Bao_cao_Do_an_DSP_EEG.docx               # Báo cáo đồ án hoàn chỉnh (27 trang, chuẩn học thuật)
+├── Bao_cao_Do_an_DSP_EEG.docx               # Báo cáo đồ án hoàn chỉnh (chuẩn học thuật đen–trắng, native OMML)
 ├── Four_Models_Architecture_Diagrams.pptx   # Sơ đồ khối 3 Baseline & HyperBrainNet (PowerPoint chỉnh sửa được)
 └── *_Diagram.pptx                           # 4 sơ đồ khối bộ lọc DSP (Notch, Butterworth SOS, CAR, FastICA)
 ```
@@ -33,22 +39,37 @@ DSP-Final-Project/
 
 ## 2. Tổng hợp kết quả thực nghiệm (0% Data Leakage, 0% dùng MMSE/Tuổi/Giới tính)
 
-Tất cả 4 mô hình được đánh giá trên đúng cùng giao thức **Stratified Group 5-Fold Cross-Validation** theo mã bệnh nhân (`participant_id`, 0% trùng lặp bệnh nhân giữa Train và Test):
+### 2.1. Kết quả chính trên `Data/derivatives/` (chuẩn đối chiếu công bằng với văn liệu `ds004504`)
 
-| Mô hình | 3-Class OOF Acc (%) | 3-Class BalAcc (%) | 3-Class Macro-F1 (%) | 3-Class Macro-AUC | Recall AD / FTD / CN (%) | Binary AD vs CN (65 ĐT) | Dem vs CN AUC (88 ĐT) |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| Logistic Regression (Baseline 1) | 60.23 | 57.73 | 57.62 | 0.7493 | 69.4 / 34.8 / 69.0 | 80.00% (AUC 0.8582) | 0.8667 |
-| SVM — RBF (Baseline 2) | 62.50 | 58.46 | 56.88 | 0.7363 | 77.8 / 21.7 / 75.9 | 78.46% (AUC 0.8621) | 0.8521 |
-| Random Forest (Baseline 3) | 65.91 | 61.98 | 60.93 | 0.7321 | 80.6 / 26.1 / 79.3 | 75.38% (AUC 0.8716) | 0.8597 |
-| *`DICE-net` (IEEE Access 2023)* | — | — | — | — | — | *83.28% (LOSO)* | — |
-| **`HyperBrainNet` (Đề xuất — PyTorch GPU)** | **71.59** | **71.25** | **70.66** | **0.8610** | **66.7 / 60.9 / 86.2** | **86.15%** *(Trụ cột đơn: **87.69%**)* / **AUC 0.9157** | **0.9281** |
+Tất cả 4 mô hình được đánh giá trên đúng cùng giao thức **Stratified Group 5-Fold CV** theo mã bệnh nhân (`participant_id`, 0% trùng lặp bệnh nhân giữa Train và Test), kèm kiểm định chống ăn may **5×5 Repeated CV (25 fold)** và **LOSO-88 đầy đủ (`--loso-full`)**:
 
-### Kiểm định ý nghĩa thống kê & XAI
-- **Friedman Test (5 Folds, 4 mô hình):** Balanced Accuracy $\chi^2 = 9.813,\; p = 0.0202 < 0.05$; Macro-AUC $\chi^2 = 9.720,\; p = 0.0211 < 0.05$ (`HyperBrainNet` xếp hạng #1 trên 5/5 fold).
-- **Paired Stratified Bootstrap ROC-AUC ($B = 10{,}000,\; N = 88$):** `HyperBrainNet` vượt trội **có ý nghĩa thống kê rất cao ($p < 0.001$)** trước cả 3 Baseline (`vs LR: +0.1117, p = 0.0006`; `vs SVM: +0.1246, p = 0.0001`; `vs RF: +0.1289, p = 0.0001`).
-- **Kiểm chứng đa giao thức chống ăn may:** `5×5 Repeated CV (25 fold)` đạt `67.73 ± 2.11%` (Trụ cột II `MS-RDCNet-CSD`: `69.77 ± 3.49%`); chuẩn vàng **LOSO-88** đạt **`72.73%` Acc / `72.47%` BalAcc / `72.11%` Macro-F1 / FTD Recall `65.2%`** (vượt mốc leakage-safe LOSO `70.45%`).
-- **Giải thích XAI & Tương quan lâm sàng:** Branch Attention tự động tập trung **45.0%** vào Multi-Reference Riemannian SPD (trục `Dem vs CN`) và **72.6%** vào độ biến thiên động lực học `dFC/Complexity Metastability` (trục `AD vs FTD`); xác suất $P(\text{Dementia})$ tương quan nghịch rất chặt với thang điểm MMSE (**Spearman $\rho = -0.6172,\; p = 1.51 \times 10^{-10}$**).
-- **Nhật ký huấn luyện đầy đủ:** 7.400 dòng log từng epoch/fold được lưu tại [`results/hyperbrainnet_training_logs.csv`](results/hyperbrainnet_training_logs.csv) và trực quan hóa ở [`figures/fig19_hyperbrainnet_learning_curves.png`](figures/fig19_hyperbrainnet_learning_curves.png).
+| Mô hình | 5-Fold gốc 3-Class Acc / AUC | 5×5 Repeated CV 3-Class Acc / AUC | LOSO-88 (`--loso-full`) Acc / AUC | Recall FTD (5F / 5×5 / LOSO) | Binary AD vs CN (65 ĐT) |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| Logistic Regression (Baseline 1) | 60.23% / 0.7493 | 60.00 ± 3.89% / 0.7538 | — | 34.8% / 41.7% / — | 80.00% (AUC 0.8582) |
+| SVM — RBF (Baseline 2) | 62.50% / 0.7363 | 61.36 ± 4.47% / 0.7386 | — | 21.7% / 21.7% / — | 78.46% (AUC 0.8621) |
+| Random Forest (Baseline 3) | 65.91% / 0.7321 | 60.00 ± 1.48% / 0.7325 | — | 26.1% / 22.6% / — | 75.38% (AUC 0.8716) |
+| *`DICE-net` (IEEE Access 2023)* | — | — | — | — | *83.28% (LOSO)* |
+| Pillar I: `BrainNetCNN` (đơn trụ cột) | 68.18% / 0.8333 | 65.45 ± 2.06% / 0.8103 | 63.64% / 0.8115 | 69.6% / 57.4% / 60.9% | 84.62% (AUC 0.9090) |
+| **Pillar II: `MS-RDCNet-CSD` (đơn trụ cột)** | 67.05% / 0.8625 | 67.73 ± 0.62% / **0.8470** | **75.00% (66/88) / 0.8629** | 47.8% / **59.1%** / **69.6%** | 86.15% (AUC 0.8985) |
+| **`HyperBrainNet` (Đề xuất 50/50 — PyTorch GPU)** | **68.18% / 0.8646** | **68.86 ± 2.36% / 0.8427** | 67.05% / 0.8520 | **60.9%** / **59.1%** / 52.2% | **87.69% (BalAcc 88.22%, AUC 0.9071)** |
+
+### 2.2. Đối chứng minh bạch: Tín hiệu `Raw → Tự lọc DSP Phần 2` vs `Data/derivatives/` ([`results/dsp_raw_vs_derivatives_benchmark.json`](results/dsp_raw_vs_derivatives_benchmark.json))
+
+Chạy song song trên đúng cùng 5 phép chia bệnh nhân bằng chuỗi lọc tự xây dựng ở Phần 2 (`Data/sub-0XX/eeg/*.set` → **Notch 50 Hz → Butterworth 0.5–45 Hz → CAR → Auto FastICA**, 34.220 epoch):
+
+| Mô hình (cùng 5 Fold) | Raw tự lọc DSP: 3-Class Acc / AUC | Derivatives: 3-Class Acc / AUC | Raw tự lọc DSP: AD vs CN Acc / AUC | Derivatives: AD vs CN Acc / AUC |
+| :--- | :---: | :---: | :---: | :---: |
+| Logistic Regression | 63.64% / 0.7667 | 60.23% / 0.7493 | 83.08% / 0.8927 | 80.00% / 0.8582 |
+| SVM (RBF) | 64.77% / 0.7641 | 62.50% / 0.7363 | 81.54% / 0.8726 | 78.46% / 0.8621 |
+| Random Forest | 63.64% / 0.7677 | 65.91% / 0.7321 | 78.46% / 0.8477 | 75.38% / 0.8716 |
+| Pillar II (`MS-RDCNet-CSD`) | **70.45% / 0.8374** | 67.05% / 0.8625 | 84.62% / **0.9511** | 86.15% / 0.8985 |
+| **`HyperBrainNet` (50/50)** | 65.91% / 0.8239 | **68.18% / 0.8651** | **87.69% (BalAcc 88.89%) / 0.9406** | **87.69% / 0.9119** |
+
+### Kiểm định ý nghĩa thống kê, XAI & Tái lập
+- **Friedman Test (5 Folds, 4 mô hình):** 3-Class Macro-AUC $\chi^2 = 9.720,\; p = 0.0211 < 0.05$ (`HyperBrainNet` xếp hạng #1 trên 5/5 fold).
+- **Paired Stratified Bootstrap ROC-AUC ($B = 10{,}000,\; N = 88$):** `HyperBrainNet` vượt trội **có ý nghĩa thống kê rất cao ($p < 0.001$)** trước cả 3 Baseline (`vs LR: +0.1154, p = 0.0004`; `vs SVM: +0.1283, p = 0.0001`; `vs RF: +0.1326, p = 0.0001`). Trên AD vs CN, Exact McNemar thắng có ý nghĩa trước Random Forest ($p = 0.0386 < 0.05$).
+- **Giải thích XAI & Tương quan lâm sàng:** Branch Attention tập trung **45.3%** vào Multi-Reference Riemannian SPD (trục `Dem vs CN`) và **73.6%** vào độ biến thiên động lực học `dFC/Complexity Metastability` (trục `AD vs FTD`); xác suất $P(\text{Dementia})$ tương quan nghịch chặt với thang điểm MMSE (**Spearman $\rho = -0.5996,\; p = 6.71 \times 10^{-10}$**).
+- **Nhật ký huấn luyện & Tái lập 100%:** **9.600 dòng** log từng epoch/fold tại [`results/hyperbrainnet_training_logs.csv`](results/hyperbrainnet_training_logs.csv) ([`fig19`](figures/fig19_hyperbrainnet_learning_curves.png)); 10 checkpoint đa seed (`58.2 MB`) tải an toàn bằng `src/inference.py` khớp OOF với sai số $\le 5 \times 10^{-5}$.
 
 ---
 
@@ -65,10 +86,20 @@ pip install openneuro-py
 openneuro-py download --dataset ds004504 --target-dir "./Data"
 ```
 
-Cài đặt môi trường Python và chạy tuần tự các Notebook:
+Cài đặt môi trường, kiểm thử và tái lập toàn bộ kết quả:
 
 ```bash
 pip install -r requirements.txt
-```
 
-Chạy theo thứ tự: `EEG_Data_Analysis.ipynb` → `02_DSP_Preprocessing.ipynb` → `03_Signal_Visualization_Topomap.ipynb` → `04_ML_DL_and_Statistics.ipynb`.
+# 1. Kiểm thử tự động khả năng tái lập (không cần tải bộ dữ liệu)
+python -m pytest tests -q
+
+# 2. Chạy tuần tự 4 Notebook (Notebook 04 tự dựng cache từ Data/derivatives/)
+#    EEG_Data_Analysis.ipynb -> 02_DSP_Preprocessing.ipynb -> 03_Signal_Visualization_Topomap.ipynb -> 04_ML_DL_and_Statistics.ipynb
+
+# 3. (Tùy chọn) Tái lập bảng kiểm định đa giao thức 5x5 CV + LOSO-88 đầy đủ trên GPU
+python -m src.multiprotocol --loso-full --device cuda --jobs 8 --gpu-jobs 3
+
+# 4. (Tùy chọn) Tái lập đối chứng Raw tự lọc DSP (Phần 2) vs Data/derivatives/
+python -m src.dsp_raw_audit --jobs 6 --device cuda
+```

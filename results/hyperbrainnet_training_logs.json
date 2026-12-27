@@ -1,5 +1,5 @@
 {
-  "total_dl_log_rows": 7400,
+  "total_dl_log_rows": 9600,
   "hyperbrainnet_params": {
     "pillar1_brainnetcnn": 121999,
     "pillar2_msrdcnet_dem": 136926,
@@ -13,60 +13,60 @@
       "Pillar": "Pillar1_BrainNetCNN",
       "Epochs": 45,
       "Seeds_x_Folds": 15,
-      "Init_TrainLoss": 0.9445,
-      "Final_TrainLoss": 0.3185,
-      "Final_ValLoss": 0.9092,
-      "Final_ValAcc_Mean": 69.22,
-      "Final_ValAUC_Mean": 0.823,
-      "Mean_Epoch_ms": 618.7
+      "Init_TrainLoss": 0.9485,
+      "Final_TrainLoss": 0.318,
+      "Final_ValLoss": 0.8852,
+      "Final_ValAcc_Mean": 68.48,
+      "Final_ValAUC_Mean": 0.8357,
+      "Mean_Epoch_ms": 96.9
     },
     {
       "Task": "3class",
       "Pillar": "Pillar2_MSRDCNet_Axis1_Dem",
       "Epochs": 110,
       "Seeds_x_Folds": 25,
-      "Init_TrainLoss": 0.6873,
-      "Final_TrainLoss": 0.1336,
-      "Final_ValLoss": 0.3823,
+      "Init_TrainLoss": 0.6872,
+      "Final_TrainLoss": 0.1344,
+      "Final_ValLoss": 0.3964,
       "Final_ValAcc_Mean": 81.88,
-      "Final_ValAUC_Mean": 0.9191,
-      "Mean_Epoch_ms": 51.1
+      "Final_ValAUC_Mean": 0.9067,
+      "Mean_Epoch_ms": 7.1
     },
     {
       "Task": "3class",
       "Pillar": "Pillar2_MSRDCNet_Axis2_AF",
       "Epochs": 110,
-      "Seeds_x_Folds": 5,
-      "Init_TrainLoss": 0.5422,
-      "Final_TrainLoss": 0.1382,
-      "Final_ValLoss": 0.5602,
-      "Final_ValAcc_Mean": 71.36,
-      "Final_ValAUC_Mean": 0.82,
-      "Mean_Epoch_ms": 43.2
+      "Seeds_x_Folds": 25,
+      "Init_TrainLoss": 0.5448,
+      "Final_TrainLoss": 0.1286,
+      "Final_ValLoss": 0.5343,
+      "Final_ValAcc_Mean": 71.49,
+      "Final_ValAUC_Mean": 0.8303,
+      "Mean_Epoch_ms": 7.0
     },
     {
       "Task": "ad_vs_cn",
       "Pillar": "Pillar1_BrainNetCNN",
       "Epochs": 45,
       "Seeds_x_Folds": 15,
-      "Init_TrainLoss": 0.4628,
-      "Final_TrainLoss": 0.1424,
-      "Final_ValLoss": 0.4238,
-      "Final_ValAcc_Mean": 84.41,
-      "Final_ValAUC_Mean": 0.8985,
-      "Mean_Epoch_ms": 422.0
+      "Init_TrainLoss": 0.4641,
+      "Final_TrainLoss": 0.1413,
+      "Final_ValLoss": 0.4373,
+      "Final_ValAcc_Mean": 83.94,
+      "Final_ValAUC_Mean": 0.8995,
+      "Mean_Epoch_ms": 68.6
     },
     {
       "Task": "ad_vs_cn",
       "Pillar": "Pillar2_MSRDCNet_AD_vs_CN",
       "Epochs": 110,
       "Seeds_x_Folds": 25,
-      "Init_TrainLoss": 0.6221,
-      "Final_TrainLoss": 0.1193,
-      "Final_ValLoss": 0.3877,
-      "Final_ValAcc_Mean": 85.57,
-      "Final_ValAUC_Mean": 0.9066,
-      "Mean_Epoch_ms": 29.2
+      "Init_TrainLoss": 0.6219,
+      "Final_TrainLoss": 0.1203,
+      "Final_ValLoss": 0.3958,
+      "Final_ValAcc_Mean": 84.64,
+      "Final_ValAUC_Mean": 0.9065,
+      "Mean_Epoch_ms": 6.9
     }
   ],
   "baselines_fold_logs": [
@@ -74,7 +74,7 @@
       "task": "3class",
       "model": "Logistic Regression",
       "fold": 1,
-      "fit_time_s": 32.34,
+      "fit_time_s": 15.502,
       "val_epoch_acc": 48.05,
       "val_subj_acc": 44.44,
       "val_subj_auc": 0.791
@@ -83,7 +83,7 @@
       "task": "3class",
       "model": "Logistic Regression",
       "fold": 2,
-      "fit_time_s": 26.426,
+      "fit_time_s": 13.403,
       "val_epoch_acc": 45.29,
       "val_subj_acc": 58.82,
       "val_subj_auc": 0.6189
@@ -92,7 +92,7 @@
       "task": "3class",
       "model": "Logistic Regression",
       "fold": 3,
-      "fit_time_s": 31.57,
+      "fit_time_s": 14.234,
       "val_epoch_acc": 45.76,
       "val_subj_acc": 52.94,
       "val_subj_auc": 0.6627
@@ -101,7 +101,7 @@
       "task": "3class",
       "model": "Logistic Regression",
       "fold": 4,
-      "fit_time_s": 27.951,
+      "fit_time_s": 12.491,
       "val_epoch_acc": 60.83,
       "val_subj_acc": 72.22,
       "val_subj_auc": 0.8505
@@ -110,7 +110,7 @@
       "task": "3class",
       "model": "Logistic Regression",
       "fold": 5,
-      "fit_time_s": 32.384,
+      "fit_time_s": 13.138,
       "val_epoch_acc": 58.44,
       "val_subj_acc": 72.22,
       "val_subj_auc": 0.8213
@@ -119,7 +119,7 @@
       "task": "3class",
       "model": "SVM (RBF)",
       "fold": 1,
-      "fit_time_s": 53.143,
+      "fit_time_s": 30.903,
       "val_epoch_acc": 47.62,
       "val_subj_acc": 55.56,
       "val_subj_auc": 0.7209
@@ -128,7 +128,7 @@
       "task": "3class",
       "model": "SVM (RBF)",
       "fold": 2,
-      "fit_time_s": 40.783,
+      "fit_time_s": 14.71,
       "val_epoch_acc": 49.03,
       "val_subj_acc": 64.71,
       "val_subj_auc": 0.5876
@@ -137,7 +137,7 @@
       "task": "3class",
       "model": "SVM (RBF)",
       "fold": 3,
-      "fit_time_s": 35.523,
+      "fit_time_s": 31.583,
       "val_epoch_acc": 46.82,
       "val_subj_acc": 52.94,
       "val_subj_auc": 0.696
@@ -146,7 +146,7 @@
       "task": "3class",
       "model": "SVM (RBF)",
       "fold": 4,
-      "fit_time_s": 37.51,
+      "fit_time_s": 10.046,
       "val_epoch_acc": 59.2,
       "val_subj_acc": 72.22,
       "val_subj_auc": 0.7964
@@ -155,7 +155,7 @@
       "task": "3class",
       "model": "SVM (RBF)",
       "fold": 5,
-      "fit_time_s": 60.236,
+      "fit_time_s": 8.971,
       "val_epoch_acc": 63.09,
       "val_subj_acc": 66.67,
       "val_subj_auc": 0.8481
@@ -164,7 +164,7 @@
       "task": "3class",
       "model": "Random Forest",
       "fold": 1,
-      "fit_time_s": 26.07,
+      "fit_time_s": 30.9,
       "val_epoch_acc": 50.08,
       "val_subj_acc": 66.67,
       "val_subj_auc": 0.7583
@@ -173,7 +173,7 @@
       "task": "3class",
       "model": "Random Forest",
       "fold": 2,
-      "fit_time_s": 26.992,
+      "fit_time_s": 31.487,
       "val_epoch_acc": 48.47,
       "val_subj_acc": 64.71,
       "val_subj_auc": 0.5928
@@ -182,7 +182,7 @@
       "task": "3class",
       "model": "Random Forest",
       "fold": 3,
-      "fit_time_s": 31.613,
+      "fit_time_s": 30.235,
       "val_epoch_acc": 49.72,
       "val_subj_acc": 58.82,
       "val_subj_auc": 0.7452
@@ -191,7 +191,7 @@
       "task": "3class",
       "model": "Random Forest",
       "fold": 4,
-      "fit_time_s": 26.755,
+      "fit_time_s": 30.005,
       "val_epoch_acc": 59.76,
       "val_subj_acc": 66.67,
       "val_subj_auc": 0.7864
@@ -200,7 +200,7 @@
       "task": "3class",
       "model": "Random Forest",
       "fold": 5,
-      "fit_time_s": 26.466,
+      "fit_time_s": 24.84,
       "val_epoch_acc": 63.83,
       "val_subj_acc": 72.22,
       "val_subj_auc": 0.8111

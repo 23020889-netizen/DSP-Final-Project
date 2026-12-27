@@ -11,8 +11,8 @@
     "total_effective": 394183
   },
   "friedman_bal_acc": {
-    "stat": 9.8125,
-    "p_value": 0.02022907488227098
+    "stat": 3.8125,
+    "p_value": 0.2824355151898373
   },
   "friedman_roc_auc": {
     "stat": 9.72,
@@ -34,158 +34,599 @@
   },
   "wilcoxon_bal_acc_holm": {
     "HyperBrainNet vs Logistic Regression": {
-      "p_raw": 0.0625,
-      "p_holm": 0.1875
+      "p_raw": 0.1875,
+      "p_holm": 0.5625
     },
     "HyperBrainNet vs SVM (RBF)": {
-      "p_raw": 0.0625,
-      "p_holm": 0.1875
+      "p_raw": 0.3125,
+      "p_holm": 0.625
     },
     "HyperBrainNet vs Random Forest": {
-      "p_raw": 0.0625,
-      "p_holm": 0.1875
+      "p_raw": 0.3125,
+      "p_holm": 0.625
     }
   },
   "bootstrap_auc_3class_88subj": {
     "HyperBrainNet vs Logistic Regression": {
-      "delta_auc": 0.1117,
+      "delta_auc": 0.1154,
       "ci95": [
-        0.0455,
-        0.1826
+        0.0488,
+        0.1873
       ],
-      "p_value": 0.0006
+      "p_value": 0.0004
     },
     "HyperBrainNet vs SVM (RBF)": {
-      "delta_auc": 0.1246,
+      "delta_auc": 0.1283,
       "ci95": [
-        0.0573,
-        0.1969
+        0.0617,
+        0.2003
       ],
       "p_value": 0.0001
     },
     "HyperBrainNet vs Random Forest": {
-      "delta_auc": 0.1289,
+      "delta_auc": 0.1326,
       "ci95": [
-        0.061,
-        0.1995
+        0.0665,
+        0.2025
       ],
       "p_value": 0.0001
     }
   },
   "bootstrap_auc_ad_vs_cn_65subj": {
     "HyperBrainNet vs Logistic Regression": {
-      "delta_auc": 0.0575,
+      "delta_auc": 0.0489,
       "ci95": [
-        -0.019,
-        0.1449
+        -0.0254,
+        0.1352
       ],
-      "p_value": 0.1506
+      "p_value": 0.2254
     },
     "HyperBrainNet vs SVM (RBF)": {
-      "delta_auc": 0.0536,
+      "delta_auc": 0.045,
       "ci95": [
-        -0.0174,
-        0.1371
+        -0.0249,
+        0.1264
       ],
-      "p_value": 0.167
+      "p_value": 0.2436
     },
     "HyperBrainNet vs Random Forest": {
-      "delta_auc": 0.0441,
+      "delta_auc": 0.0354,
       "ci95": [
-        -0.0222,
-        0.12
+        -0.0312,
+        0.1095
       ],
-      "p_value": 0.2176
+      "p_value": 0.3226
     }
   },
   "mcnemar_3class_88subj": {
     "HyperBrainNet vs Logistic Regression": {
-      "a_only_correct": 16,
-      "b_only_correct": 6,
-      "p_value": 0.052478790283203125
+      "a_only_correct": 15,
+      "b_only_correct": 8,
+      "p_value": 0.21003961563110352
     },
     "HyperBrainNet vs SVM (RBF)": {
-      "a_only_correct": 15,
-      "b_only_correct": 7,
-      "p_value": 0.13380050659179688
+      "a_only_correct": 14,
+      "b_only_correct": 9,
+      "p_value": 0.4048728942871094
     },
     "HyperBrainNet vs Random Forest": {
-      "a_only_correct": 13,
-      "b_only_correct": 8,
-      "p_value": 0.38331031799316406
+      "a_only_correct": 12,
+      "b_only_correct": 10,
+      "p_value": 0.8318119049072266
     }
   },
   "mcnemar_ad_vs_cn_65subj": {
     "HyperBrainNet vs Logistic Regression": {
       "a_only_correct": 9,
-      "b_only_correct": 5,
-      "p_value": 0.4239501953125
-    },
-    "HyperBrainNet vs SVM (RBF)": {
-      "a_only_correct": 9,
       "b_only_correct": 4,
       "p_value": 0.266845703125
     },
+    "HyperBrainNet vs SVM (RBF)": {
+      "a_only_correct": 9,
+      "b_only_correct": 3,
+      "p_value": 0.14599609375
+    },
     "HyperBrainNet vs Random Forest": {
       "a_only_correct": 10,
-      "b_only_correct": 3,
-      "p_value": 0.09228515625
+      "b_only_correct": 2,
+      "p_value": 0.03857421875
     }
   },
   "spearman_mmse": {
     "P_Dementia_vs_MMSE": {
-      "rho": -0.6172,
-      "p_value": 1.508469204370009e-10
+      "rho": -0.5996,
+      "p_value": 6.707544293156221e-10
     },
     "P_AD_vs_MMSE": {
-      "rho": -0.5452,
-      "p_value": 3.963958275801302e-08
+      "rho": -0.5517,
+      "p_value": 2.5274587397827983e-08
     }
   },
   "xai_branch_attention": {
     "axis1_dem_vs_cn": {
-      "A1-A2 Riemannian SPD (7B)": 0.2246,
-      "CSD Surface Laplacian SPD": 0.225,
-      "CAR Microstate Dynamics": 0.1078,
-      "Static Coherence (6B)": 0.138,
-      "Static AEC + Copula (6B)": 0.1625,
-      "Spectral + Comp + CSD BP": 0.1421
+      "A1-A2 Riemannian SPD (7B)": 0.2252,
+      "CSD Surface Laplacian SPD": 0.2282,
+      "CAR Microstate Dynamics": 0.107,
+      "Static Coherence (6B)": 0.1442,
+      "Static AEC + Copula (6B)": 0.1514,
+      "Spectral + Comp + CSD BP": 0.144
     },
     "axis2_ad_vs_ftd": {
-      "dFC Graph Metastab (16/34s)": 0.3614,
-      "dFC Slow-Edge Metastab": 0.1832,
-      "Spectral + Comp Metastab": 0.1812,
-      "Slow Riemannian SPD": 0.1744,
-      "Slow Copula + AEC + Coh": 0.0998
+      "dFC Graph Metastab (16/34s)": 0.3739,
+      "dFC Slow-Edge Metastab": 0.1902,
+      "Spectral + Comp Metastab": 0.1722,
+      "Slow Riemannian SPD": 0.1622,
+      "Slow Copula + AEC + Coh": 0.1016
     },
     "top_electrodes_ad": [
       "O1",
-      "F7",
-      "C4",
       "O2",
-      "Fp1"
+      "F7",
+      "Fp1",
+      "Fp2"
     ],
     "top_electrodes_ftd": [
       "O1",
-      "F7",
-      "C4",
       "O2",
-      "P4"
+      "P4",
+      "F7",
+      "Fp2"
     ]
   },
   "multiprotocol_audit": {
-    "rep5x5_hyperbrainnet_acc": "67.73 ± 2.11%",
-    "rep5x5_hyperbrainnet_auc": "0.8480 ± 0.0131",
-    "rep5x5_msrdcnet_csd_acc": "69.77 ± 3.49%",
-    "rep5x5_msrdcnet_csd_bal": "69.17 ± 3.51%",
-    "rep5x5_msrdcnet_csd_auc": "0.8515 ± 0.0180",
-    "loso88_msrdcnet_csd_acc": 72.73,
-    "loso88_msrdcnet_csd_bal": 72.47,
-    "loso88_msrdcnet_csd_f1": 72.11,
-    "loso88_msrdcnet_csd_ftd_recall": 65.2,
-    "loso88_msrdcnet_orig_auc": 0.8663,
-    "loso88_msrdcnet_orig_af_acc": 79.7,
-    "loso88_msrdcnet_orig_af_auc": 0.826
+    "config": {
+      "n_repeats": 5,
+      "n_splits": 5,
+      "split_random_states": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "n_seeds_pillar1": 3,
+      "n_seeds_pillar2": 5,
+      "epochs_pillar1": 45,
+      "epochs_pillar2": 110,
+      "svm_epoch_step": 8,
+      "device": "cuda",
+      "torch": "2.7.1+cu118",
+      "scikit_learn": "1.8.0",
+      "python": "3.11.9"
+    },
+    "repeated_5x5_cv": {
+      "Logistic Regression": {
+        "mean": {
+          "acc": 60.0,
+          "bal_acc": 58.87,
+          "macro_f1": 58.29,
+          "macro_auc": 0.7538,
+          "recall_ad": 58.33,
+          "recall_ftd": 41.74,
+          "recall_cn": 76.55
+        },
+        "sd": {
+          "acc": 3.89,
+          "bal_acc": 3.61,
+          "macro_f1": 3.56,
+          "macro_auc": 0.019,
+          "recall_ad": 6.51,
+          "recall_ftd": 3.89,
+          "recall_cn": 4.5
+        },
+        "per_repeat": [
+          {
+            "acc": 53.41,
+            "bal_acc": 52.7,
+            "macro_f1": 52.29,
+            "macro_auc": 0.7244,
+            "recall_ad": 50.0,
+            "recall_ftd": 39.13,
+            "recall_cn": 68.97
+          },
+          {
+            "acc": 61.36,
+            "bal_acc": 59.63,
+            "macro_f1": 59.09,
+            "macro_auc": 0.7549,
+            "recall_ad": 63.89,
+            "recall_ftd": 39.13,
+            "recall_cn": 75.86
+          },
+          {
+            "acc": 63.64,
+            "bal_acc": 62.23,
+            "macro_f1": 61.87,
+            "macro_auc": 0.7775,
+            "recall_ad": 63.89,
+            "recall_ftd": 43.48,
+            "recall_cn": 79.31
+          },
+          {
+            "acc": 60.23,
+            "bal_acc": 59.97,
+            "macro_f1": 59.1,
+            "macro_auc": 0.7536,
+            "recall_ad": 52.78,
+            "recall_ftd": 47.83,
+            "recall_cn": 79.31
+          },
+          {
+            "acc": 61.36,
+            "bal_acc": 59.85,
+            "macro_f1": 59.12,
+            "macro_auc": 0.7586,
+            "recall_ad": 61.11,
+            "recall_ftd": 39.13,
+            "recall_cn": 79.31
+          }
+        ]
+      },
+      "SVM (RBF)": {
+        "mean": {
+          "acc": 61.36,
+          "bal_acc": 57.76,
+          "macro_f1": 56.01,
+          "macro_auc": 0.7386,
+          "recall_ad": 72.22,
+          "recall_ftd": 21.74,
+          "recall_cn": 79.31
+        },
+        "sd": {
+          "acc": 4.47,
+          "bal_acc": 3.91,
+          "macro_f1": 3.93,
+          "macro_auc": 0.0161,
+          "recall_ad": 10.58,
+          "recall_ftd": 3.07,
+          "recall_cn": 4.22
+        },
+        "per_repeat": [
+          {
+            "acc": 55.68,
+            "bal_acc": 53.13,
+            "macro_f1": 51.63,
+            "macro_auc": 0.7104,
+            "recall_ad": 58.33,
+            "recall_ftd": 21.74,
+            "recall_cn": 79.31
+          },
+          {
+            "acc": 60.23,
+            "bal_acc": 55.86,
+            "macro_f1": 53.77,
+            "macro_auc": 0.747,
+            "recall_ad": 77.78,
+            "recall_ftd": 17.39,
+            "recall_cn": 72.41
+          },
+          {
+            "acc": 65.91,
+            "bal_acc": 61.46,
+            "macro_f1": 59.63,
+            "macro_auc": 0.75,
+            "recall_ad": 83.33,
+            "recall_ftd": 21.74,
+            "recall_cn": 79.31
+          },
+          {
+            "acc": 59.09,
+            "bal_acc": 56.13,
+            "macro_f1": 54.32,
+            "macro_auc": 0.7422,
+            "recall_ad": 63.89,
+            "recall_ftd": 21.74,
+            "recall_cn": 82.76
+          },
+          {
+            "acc": 65.91,
+            "bal_acc": 62.21,
+            "macro_f1": 60.67,
+            "macro_auc": 0.7433,
+            "recall_ad": 77.78,
+            "recall_ftd": 26.09,
+            "recall_cn": 82.76
+          }
+        ]
+      },
+      "Random Forest": {
+        "mean": {
+          "acc": 60.0,
+          "bal_acc": 56.53,
+          "macro_f1": 55.14,
+          "macro_auc": 0.7325,
+          "recall_ad": 71.11,
+          "recall_ftd": 22.61,
+          "recall_cn": 75.86
+        },
+        "sd": {
+          "acc": 1.48,
+          "bal_acc": 1.71,
+          "macro_f1": 2.55,
+          "macro_auc": 0.0194,
+          "recall_ad": 1.52,
+          "recall_ftd": 5.67,
+          "recall_cn": 2.44
+        },
+        "per_repeat": [
+          {
+            "acc": 57.95,
+            "bal_acc": 53.93,
+            "macro_f1": 50.95,
+            "macro_auc": 0.703,
+            "recall_ad": 69.44,
+            "recall_ftd": 13.04,
+            "recall_cn": 79.31
+          },
+          {
+            "acc": 61.36,
+            "bal_acc": 58.06,
+            "macro_f1": 57.09,
+            "macro_auc": 0.7298,
+            "recall_ad": 72.22,
+            "recall_ftd": 26.09,
+            "recall_cn": 75.86
+          },
+          {
+            "acc": 59.09,
+            "bal_acc": 55.98,
+            "macro_f1": 55.29,
+            "macro_auc": 0.7309,
+            "recall_ad": 69.44,
+            "recall_ftd": 26.09,
+            "recall_cn": 72.41
+          },
+          {
+            "acc": 61.36,
+            "bal_acc": 58.06,
+            "macro_f1": 57.29,
+            "macro_auc": 0.7442,
+            "recall_ad": 72.22,
+            "recall_ftd": 26.09,
+            "recall_cn": 75.86
+          },
+          {
+            "acc": 60.23,
+            "bal_acc": 56.61,
+            "macro_f1": 55.1,
+            "macro_auc": 0.7548,
+            "recall_ad": 72.22,
+            "recall_ftd": 21.74,
+            "recall_cn": 75.86
+          }
+        ]
+      },
+      "Pillar I (BrainNetCNN)": {
+        "mean": {
+          "acc": 65.45,
+          "bal_acc": 65.07,
+          "macro_f1": 64.74,
+          "macro_auc": 0.8103,
+          "recall_ad": 63.33,
+          "recall_ftd": 57.39,
+          "recall_cn": 74.48
+        },
+        "sd": {
+          "acc": 2.06,
+          "bal_acc": 2.14,
+          "macro_f1": 2.1,
+          "macro_auc": 0.0203,
+          "recall_ad": 4.12,
+          "recall_ftd": 5.67,
+          "recall_cn": 7.15
+        },
+        "per_repeat": [
+          {
+            "acc": 67.05,
+            "bal_acc": 67.32,
+            "macro_f1": 66.46,
+            "macro_auc": 0.8156,
+            "recall_ad": 58.33,
+            "recall_ftd": 60.87,
+            "recall_cn": 82.76
+          },
+          {
+            "acc": 63.64,
+            "bal_acc": 62.75,
+            "macro_f1": 62.2,
+            "macro_auc": 0.7843,
+            "recall_ad": 61.11,
+            "recall_ftd": 47.83,
+            "recall_cn": 79.31
+          },
+          {
+            "acc": 68.18,
+            "bal_acc": 67.28,
+            "macro_f1": 67.29,
+            "macro_auc": 0.8111,
+            "recall_ad": 69.44,
+            "recall_ftd": 56.52,
+            "recall_cn": 75.86
+          },
+          {
+            "acc": 63.64,
+            "bal_acc": 63.43,
+            "macro_f1": 63.55,
+            "macro_auc": 0.8397,
+            "recall_ad": 63.89,
+            "recall_ftd": 60.87,
+            "recall_cn": 65.52
+          },
+          {
+            "acc": 64.77,
+            "bal_acc": 64.57,
+            "macro_f1": 64.2,
+            "macro_auc": 0.801,
+            "recall_ad": 63.89,
+            "recall_ftd": 60.87,
+            "recall_cn": 68.97
+          }
+        ]
+      },
+      "Pillar II (MS-RDCNet-CSD)": {
+        "mean": {
+          "acc": 67.73,
+          "bal_acc": 67.04,
+          "macro_f1": 66.92,
+          "macro_auc": 0.847,
+          "recall_ad": 68.89,
+          "recall_ftd": 59.13,
+          "recall_cn": 73.1
+        },
+        "sd": {
+          "acc": 0.62,
+          "bal_acc": 1.05,
+          "macro_f1": 0.87,
+          "macro_auc": 0.0082,
+          "recall_ad": 3.62,
+          "recall_ftd": 4.96,
+          "recall_cn": 4.5
+        },
+        "per_repeat": [
+          {
+            "acc": 67.05,
+            "bal_acc": 66.65,
+            "macro_f1": 66.44,
+            "macro_auc": 0.8466,
+            "recall_ad": 66.67,
+            "recall_ftd": 60.87,
+            "recall_cn": 72.41
+          },
+          {
+            "acc": 67.05,
+            "bal_acc": 65.38,
+            "macro_f1": 65.65,
+            "macro_auc": 0.8367,
+            "recall_ad": 75.0,
+            "recall_ftd": 52.17,
+            "recall_cn": 68.97
+          },
+          {
+            "acc": 68.18,
+            "bal_acc": 67.8,
+            "macro_f1": 67.52,
+            "macro_auc": 0.8427,
+            "recall_ad": 66.67,
+            "recall_ftd": 60.87,
+            "recall_cn": 75.86
+          },
+          {
+            "acc": 68.18,
+            "bal_acc": 67.88,
+            "macro_f1": 67.74,
+            "macro_auc": 0.8584,
+            "recall_ad": 69.44,
+            "recall_ftd": 65.22,
+            "recall_cn": 68.97
+          },
+          {
+            "acc": 68.18,
+            "bal_acc": 67.5,
+            "macro_f1": 67.25,
+            "macro_auc": 0.8506,
+            "recall_ad": 66.67,
+            "recall_ftd": 56.52,
+            "recall_cn": 79.31
+          }
+        ]
+      },
+      "HyperBrainNet (DL)": {
+        "mean": {
+          "acc": 68.86,
+          "bal_acc": 68.19,
+          "macro_f1": 68.06,
+          "macro_auc": 0.8427,
+          "recall_ad": 68.89,
+          "recall_ftd": 59.13,
+          "recall_cn": 76.55
+        },
+        "sd": {
+          "acc": 2.36,
+          "bal_acc": 2.5,
+          "macro_f1": 2.65,
+          "macro_auc": 0.0118,
+          "recall_ad": 3.62,
+          "recall_ftd": 7.28,
+          "recall_cn": 3.78
+        },
+        "per_repeat": [
+          {
+            "acc": 70.45,
+            "bal_acc": 69.87,
+            "macro_f1": 69.75,
+            "macro_auc": 0.8471,
+            "recall_ad": 69.44,
+            "recall_ftd": 60.87,
+            "recall_cn": 79.31
+          },
+          {
+            "acc": 65.91,
+            "bal_acc": 65.12,
+            "macro_f1": 64.73,
+            "macro_auc": 0.8289,
+            "recall_ad": 63.89,
+            "recall_ftd": 52.17,
+            "recall_cn": 79.31
+          },
+          {
+            "acc": 67.05,
+            "bal_acc": 66.65,
+            "macro_f1": 66.44,
+            "macro_auc": 0.8401,
+            "recall_ad": 66.67,
+            "recall_ftd": 60.87,
+            "recall_cn": 72.41
+          },
+          {
+            "acc": 71.59,
+            "bal_acc": 71.4,
+            "macro_f1": 71.45,
+            "macro_auc": 0.8603,
+            "recall_ad": 72.22,
+            "recall_ftd": 69.57,
+            "recall_cn": 72.41
+          },
+          {
+            "acc": 69.32,
+            "bal_acc": 67.9,
+            "macro_f1": 67.93,
+            "macro_auc": 0.837,
+            "recall_ad": 72.22,
+            "recall_ftd": 52.17,
+            "recall_cn": 79.31
+          }
+        ]
+      }
+    },
+    "loso_88": {
+      "Pillar I (BrainNetCNN)": {
+        "acc": 63.64,
+        "bal_acc": 64.1,
+        "macro_f1": 63.16,
+        "macro_auc": 0.8115,
+        "recall_ad": 55.56,
+        "recall_ftd": 60.87,
+        "recall_cn": 75.86
+      },
+      "Pillar II (MS-RDCNet-CSD)": {
+        "acc": 75.0,
+        "bal_acc": 74.85,
+        "macro_f1": 74.38,
+        "macro_auc": 0.8629,
+        "recall_ad": 72.22,
+        "recall_ftd": 69.57,
+        "recall_cn": 82.76
+      },
+      "HyperBrainNet (DL)": {
+        "acc": 67.05,
+        "bal_acc": 66.5,
+        "macro_f1": 65.6,
+        "macro_auc": 0.852,
+        "recall_ad": 61.11,
+        "recall_ftd": 52.17,
+        "recall_cn": 86.21
+      }
+    }
   },
   "results_3class": [
     {
@@ -242,19 +683,19 @@
     {
       "Model": "HyperBrainNet (DL)",
       "Epoch_Acc_MeanSD": "Multi-Crop/Subj",
-      "Subj_Acc_MeanSD": "71.57 ± 4.03",
-      "Subj_BalAcc_MeanSD": "70.93 ± 5.18",
-      "Subj_F1_MeanSD": "69.91 ± 4.96",
-      "Subj_Sens_MeanSD": "70.93 ± 5.18",
-      "Subj_Spec_MeanSD": "85.70 ± 2.06",
-      "Subj_AUC_MeanSD": "0.8708 ± 0.0700",
-      "OOF_Subj_Acc": 71.59,
-      "OOF_Subj_BalAcc": 71.25,
-      "OOF_Subj_F1": 70.66,
-      "OOF_Subj_AUC": 0.861,
-      "Recall_AD": 66.7,
+      "Subj_Acc_MeanSD": "67.91 ± 13.98",
+      "Subj_BalAcc_MeanSD": "67.20 ± 16.10",
+      "Subj_F1_MeanSD": "65.79 ± 17.71",
+      "Subj_Sens_MeanSD": "67.20 ± 16.10",
+      "Subj_Spec_MeanSD": "83.91 ± 7.17",
+      "Subj_AUC_MeanSD": "0.8621 ± 0.0779",
+      "OOF_Subj_Acc": 68.18,
+      "OOF_Subj_BalAcc": 68.02,
+      "OOF_Subj_F1": 67.47,
+      "OOF_Subj_AUC": 0.8646,
+      "Recall_AD": 63.9,
       "Recall_FTD": 60.9,
-      "Recall_CN": 86.2
+      "Recall_CN": 79.3
     }
   ],
   "results_binary": [
@@ -290,13 +731,13 @@
     },
     {
       "Model": "HyperBrainNet (DL)",
-      "AD_vs_CN_Acc": 86.15,
-      "AD_vs_CN_BalAcc": 86.83,
-      "AD_vs_CN_F1": 86.14,
-      "AD_vs_CN_AUC": 0.9157,
-      "Dem_vs_CN_Acc": 84.09,
-      "Dem_vs_CN_BalAcc": 82.88,
-      "Dem_vs_CN_AUC": 0.9281
+      "AD_vs_CN_Acc": 87.69,
+      "AD_vs_CN_BalAcc": 88.22,
+      "AD_vs_CN_F1": 87.67,
+      "AD_vs_CN_AUC": 0.9071,
+      "Dem_vs_CN_Acc": 82.95,
+      "Dem_vs_CN_BalAcc": 80.27,
+      "Dem_vs_CN_AUC": 0.9188
     }
   ]
 }

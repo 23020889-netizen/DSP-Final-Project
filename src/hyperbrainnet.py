@@ -31,6 +31,7 @@ import numpy as np
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+from scipy.stats import rankdata
 from sklearn.preprocessing import StandardScaler
 from sklearn.metrics import accuracy_score, roc_auc_score
 
@@ -204,6 +205,37 @@ def count_hyperbrainnet_params(feat_dict):
     }
 
 
+def _fast_binary_auc_epochs(y_bin, scores_2d):
+    """Exact Mann-Whitney U ROC-AUC vectorized across all E epochs: scores_2d shape (E, N)."""
+    y_bin = np.asarray(y_bin, dtype=np.float64)
+    n1 = float(y_bin.sum())
+    n0 = float(len(y_bin) - n1)
+    if n1 == 0 or n0 == 0:
+        return np.full(scores_2d.shape[0], np.nan, dtype=np.float64)
+    rk = rankdata(scores_2d, axis=1)
+    return ((rk * y_bin[None, :]).sum(axis=1) - n1 * (n1 + 1.0) / 2.0) / (n1 * n0)
+
+
+def _fast_ovr_macro_auc_epochs(y_int, probs_3d):
+    """Exact OvR Macro ROC-AUC vectorized across all E epochs: probs_3d shape (E, N, 3)."""
+    if len(np.unique(y_int)) < 3:
+        return np.full(probs_3d.shape[0], np.nan, dtype=np.float64)
+    aucs = [_fast_binary_auc_epochs((y_int == c).astype(np.float64), probs_3d[:, :, c]) for c in range(3)]
+    return np.mean(aucs, axis=0)
+
+
+def _agg_tta_probs_epochs(raw_3d, te_subjs, te_si, te_full, is_binary=False):
+    """Vectorized 50/50 full+crop TTA aggregation across all E epochs simultaneously."""
+    E = raw_3d.shape[0]
+    S = len(te_subjs)
+    out = np.empty((E, S) if is_binary else (E, S, raw_3d.shape[-1]), dtype=np.float32)
+    for idx_s, s in enumerate(te_subjs):
+        ms = te_si == s
+        v = 0.5 * raw_3d[:, ms & (te_full == 1)].mean(axis=1) + 0.5 * raw_3d[:, ms & (te_full == 0)].mean(axis=1)
+        out[:, idx_s] = (1.0 / (1.0 + np.exp(-v))) if is_binary else v
+    return out
+
+
 def _agg_tta_probs(raw_arr, te_subjs, te_si, te_full, is_binary=False):
     out_s = []
     for s in te_subjs:
@@ -245,6 +277,8 @@ def train_pillar1_fold(
     """
     if device is None:
         device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    if device.type == "cuda":
+        torch.backends.cudnn.benchmark = True
 
     M_all, Vs_all, Vd_all = feat_dict["M_conn"], feat_dict["v_stat"], feat_dict["v_dyn"]
     crop_si, crop_full, crop_y = feat_dict["crop_sidx"], feat_dict["crop_is_full"], feat_dict["crop_y"]
@@ -291,10 +325,16 @@ def train_pillar1_fold(
         torch.manual_seed(seed_base + sd * 17)
         np.random.seed(seed_base + sd * 17)
         m = BrainNetRDCModel(28, Vs_all.shape[1], Vd_all.shape[1], n_out=n_out).to(device)
-        opt = torch.optim.AdamW(m.parameters(), lr=2e-3, weight_decay=8e-2)
+        opt = torch.optim.AdamW(m.parameters(), lr=2e-3, weight_decay=8e-2, fused=(device.type == "cuda"))
         sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=epochs, eta_min=1e-5)
 
-        ep_hist = []
+        if collect_logs:
+            tr_loss_hist = torch.empty(epochs, device=device)
+            val_loss_hist = torch.empty(epochs, device=device)
+            val_out_hist = torch.empty((epochs, M_te_t.size(0), n_out) if n_out == 3 else (epochs, M_te_t.size(0)), device=device)
+            lr_hist = [0.0] * epochs
+            t_hist = [0.0] * epochs
+
         for ep in range(epochs):
             t_ep = time.time()
             m.train()
@@ -319,35 +359,46 @@ def train_pillar1_fold(
                 loss.backward()
                 torch.nn.utils.clip_grad_norm_(m.parameters(), 2.0)
                 opt.step()
-                tr_loss_t = tr_loss_t + loss.detach()
+                if collect_logs:
+                    tr_loss_t = tr_loss_t + loss.detach()
                 n_b += 1
 
             lr_cur = float(opt.param_groups[0]["lr"])
             sched.step()
 
             if collect_logs:
-                tr_loss_val = float(tr_loss_t.item()) / max(n_b, 1)
+                tr_loss_hist[ep] = tr_loss_t / max(n_b, 1)
                 m.eval()
                 with torch.no_grad():
                     o_val = m(M_te_t, Vs_te_t, Vd_te_t)
-                    v_loss = float((crit_val(o_val, yte_t) if n_out == 3 else crit_val(o_val.squeeze(-1), yte_t)).item())
-                    raw_v = F.softmax(o_val, dim=-1).cpu().numpy() if n_out == 3 else o_val.squeeze(-1).cpu().numpy()
-                    sp_v = _agg_tta_probs(raw_v, te_subjs, te_si, te_full, is_binary=(n_out == 1))
-                    if n_out == 3:
-                        v_acc = float(accuracy_score(y_te_subj, np.argmax(sp_v, axis=1)))
-                        v_auc = float(roc_auc_score(y_te_subj, sp_v, multi_class="ovr", average="macro"))
-                    else:
-                        v_acc = float(accuracy_score(y_te_subj, (sp_v >= 0.5).astype(int)))
-                        v_auc = float(roc_auc_score(y_te_subj, sp_v))
+                    val_loss_hist[ep] = crit_val(o_val, yte_t) if n_out == 3 else crit_val(o_val.squeeze(-1), yte_t)
+                    val_out_hist[ep] = F.softmax(o_val, dim=-1) if n_out == 3 else o_val.squeeze(-1)
+                lr_hist[ep] = lr_cur
+                t_hist[ep] = time.time() - t_ep
+
+        ep_hist = []
+        if collect_logs:
+            tr_losses_np = tr_loss_hist.cpu().numpy()
+            val_losses_np = val_loss_hist.cpu().numpy()
+            val_outs_np = val_out_hist.cpu().numpy()
+            sp_all = _agg_tta_probs_epochs(val_outs_np, te_subjs, te_si, te_full, is_binary=(n_out == 1))
+            if n_out == 3:
+                v_accs = (np.argmax(sp_all, axis=2) == y_te_subj[None, :]).mean(axis=1)
+                v_aucs = _fast_ovr_macro_auc_epochs(y_te_subj, sp_all)
+            else:
+                v_accs = ((sp_all >= 0.5).astype(int) == y_te_subj[None, :]).mean(axis=1)
+                v_aucs = _fast_binary_auc_epochs(y_te_subj, sp_all)
+            for ep in range(epochs):
+                va = float(v_aucs[ep])
                 ep_hist.append({
                     "task": task_name, "pillar": "Pillar1_BrainNetCNN",
                     "fold": fold_idx + 1, "seed": sd + 1, "epoch": ep + 1,
-                    "train_loss": round(tr_loss_val, 5),
-                    "val_loss": round(v_loss, 5),
-                    "val_acc": round(v_acc * 100.0, 2),
-                    "val_auc": round(v_auc, 4),
-                    "lr": round(lr_cur, 6),
-                    "epoch_time_s": round(time.time() - t_ep, 4),
+                    "train_loss": round(float(tr_losses_np[ep]), 5),
+                    "val_loss": round(float(val_losses_np[ep]), 5),
+                    "val_acc": round(float(v_accs[ep]) * 100.0, 2),
+                    "val_auc": round(va, 4) if not np.isnan(va) else None,
+                    "lr": round(lr_hist[ep], 6),
+                    "epoch_time_s": round(t_hist[ep], 4),
                 })
 
         m.eval()
@@ -380,6 +431,7 @@ def train_pillar2_axis_fold(
     branches, idx_tr, y_tr_bin, idx_te, y_te_bin=None,
     mode="bayes_2to1", n_seeds=5, epochs=110, lr=4e-3, wd=0.8, seed_base=42,
     device=None, collect_logs=True, fold_idx=0, task_name="3class", axis_name="Axis1_Dem",
+    val_subset_mask=None,
 ):
     """
     Train one Dual-Axis MS-RDCNet-CSD binary axis on one subject-independent fold.
@@ -387,6 +439,8 @@ def train_pillar2_axis_fold(
     """
     if device is None:
         device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    if device.type == "cuda":
+        torch.backends.cudnn.benchmark = True
 
     tr_l, te_l, dims, scalers = [], [], [], []
     for _, V in branches:
@@ -400,7 +454,12 @@ def train_pillar2_axis_fold(
     Xtr = torch.tensor(np.hstack(tr_l), dtype=torch.float32, device=device)
     Xte = torch.tensor(np.hstack(te_l), dtype=torch.float32, device=device)
     y_t = torch.tensor(y_tr_bin, dtype=torch.float32, device=device)
-    yte_t = torch.tensor(y_te_bin, dtype=torch.float32, device=device) if y_te_bin is not None else None
+    do_log = bool(collect_logs and y_te_bin is not None and len(y_te_bin) > 0)
+    if do_log:
+        Xval = Xte[torch.as_tensor(val_subset_mask, dtype=torch.bool, device=device)] if val_subset_mask is not None else Xte
+        yte_t = torch.tensor(y_te_bin, dtype=torch.float32, device=device)
+    else:
+        Xval, yte_t = None, None
 
     if mode == "bayes_2to1":
         pw = torch.tensor([(2.0 * max(float((1 - y_t).sum()), 1.0)) / max(float(y_t.sum()), 1.0)], device=device)
@@ -419,10 +478,16 @@ def train_pillar2_axis_fold(
         torch.manual_seed(seed_base + sd * 19)
         np.random.seed(seed_base + sd * 19)
         m = FastMSRDCNetAxis(dims, emb_dim=16, dropout=0.45).to(device)
-        opt = torch.optim.AdamW(m.parameters(), lr=lr, weight_decay=wd)
+        opt = torch.optim.AdamW(m.parameters(), lr=lr, weight_decay=wd, fused=(device.type == "cuda"))
         sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=epochs, eta_min=1e-5)
 
-        ep_hist = []
+        if do_log:
+            tr_loss_hist = torch.empty(epochs, device=device)
+            val_loss_hist = torch.empty(epochs, device=device)
+            val_logit_hist = torch.empty((epochs, Xval.size(0)), device=device)
+            lr_hist = [0.0] * epochs
+            t_hist = [0.0] * epochs
+
         for ep in range(epochs):
             t_ep = time.time()
             m.train()
@@ -441,23 +506,35 @@ def train_pillar2_axis_fold(
             opt.step()
             sched.step()
 
-            if collect_logs and y_te_bin is not None:
+            if do_log:
+                tr_loss_hist[ep] = loss.detach()
                 m.eval()
                 with torch.no_grad():
-                    lv = m(Xte, b_drop=0.0)
-                    v_loss = float(bce_val(lv, yte_t).item())
-                    pv = (1.0 / (1.0 + np.exp(-lv.cpu().numpy())))
-                    v_acc = float(accuracy_score(y_te_bin, (pv >= 0.5).astype(int)))
-                    v_auc = float(roc_auc_score(y_te_bin, pv)) if len(np.unique(y_te_bin)) == 2 else float("nan")
+                    lv = m(Xval, b_drop=0.0)
+                    val_loss_hist[ep] = bce_val(lv, yte_t)
+                    val_logit_hist[ep] = lv
+                lr_hist[ep] = lr_cur
+                t_hist[ep] = time.time() - t_ep
+
+        ep_hist = []
+        if do_log:
+            tr_losses_np = tr_loss_hist.cpu().numpy()
+            val_losses_np = val_loss_hist.cpu().numpy()
+            val_probs_np = 1.0 / (1.0 + np.exp(-val_logit_hist.cpu().numpy()))
+            y_te_arr = np.asarray(y_te_bin, dtype=int)
+            v_accs = ((val_probs_np >= 0.5).astype(int) == y_te_arr[None, :]).mean(axis=1)
+            v_aucs = _fast_binary_auc_epochs(y_te_arr, val_probs_np)
+            for ep in range(epochs):
+                va = float(v_aucs[ep])
                 ep_hist.append({
                     "task": task_name, "pillar": f"Pillar2_MSRDCNet_{axis_name}",
                     "fold": fold_idx + 1, "seed": sd + 1, "epoch": ep + 1,
-                    "train_loss": round(float(loss.item()), 5),
-                    "val_loss": round(v_loss, 5),
-                    "val_acc": round(v_acc * 100.0, 2),
-                    "val_auc": round(v_auc, 4) if not np.isnan(v_auc) else None,
-                    "lr": round(lr_cur, 6),
-                    "epoch_time_s": round(time.time() - t_ep, 4),
+                    "train_loss": round(float(tr_losses_np[ep]), 5),
+                    "val_loss": round(float(val_losses_np[ep]), 5),
+                    "val_acc": round(float(v_accs[ep]) * 100.0, 2),
+                    "val_auc": round(va, 4) if not np.isnan(va) else None,
+                    "lr": round(lr_hist[ep], 6),
+                    "epoch_time_s": round(t_hist[ep], 4),
                 })
 
         m.eval()
@@ -491,6 +568,8 @@ def run_hyperbrainnet_3class_cv(
     """
     if device is None:
         device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    if device.type == "cuda":
+        torch.backends.cudnn.benchmark = True
 
     subj_y = feat_dict["subj_y"]
     n_subj = len(subj_y)
@@ -529,25 +608,15 @@ def run_hyperbrainnet_3class_cv(
             seed_base=42 + fi * 100, device=device, collect_logs=collect_logs,
             fold_idx=fi, task_name="3class", axis_name="Axis1_Dem",
         )
-        # Evaluate Axis 2 validation monitoring only on Dementia test subjects (strictly non-leaking logging)
-        te_dm_idx = te[dm_te]
-        pa_te_all, log_a2_tmp, w_a, ckpt_a2 = train_pillar2_axis_fold(
+        # Evaluate Axis 2 validation monitoring only on Dementia test subjects (single pass, zero extra training)
+        te_dm_y = (yte[dm_te] == 0).astype(np.float32) if (collect_logs and dm_te.sum() >= 2) else None
+        pa_te_all, log_a2, w_a, ckpt_a2 = train_pillar2_axis_fold(
             feat_dict["af_branches"], tr[dm_tr], (ytr[dm_tr] == 0).astype(np.float32),
-            te, None, mode="pos_weight", n_seeds=n_seeds_p2, epochs=p2_epochs,
-            seed_base=542 + fi * 100, device=device, collect_logs=False,
+            te, te_dm_y, mode="pos_weight", n_seeds=n_seeds_p2, epochs=p2_epochs,
+            seed_base=542 + fi * 100, device=device, collect_logs=(te_dm_y is not None),
             fold_idx=fi, task_name="3class", axis_name="Axis2_AF",
+            val_subset_mask=dm_te if te_dm_y is not None else None,
         )
-        # Also record Axis 2 convergence on dementia test patients cleanly without affecting seed RNG above
-        if collect_logs and len(te_dm_idx) >= 2:
-            _, log_a2, _, _ = train_pillar2_axis_fold(
-                feat_dict["af_branches"], tr[dm_tr], (ytr[dm_tr] == 0).astype(np.float32),
-                te_dm_idx, (subj_y[te_dm_idx] == 0).astype(np.float32),
-                mode="pos_weight", n_seeds=1, epochs=p2_epochs,
-                seed_base=542 + fi * 100, device=device, collect_logs=True,
-                fold_idx=fi, task_name="3class", axis_name="Axis2_AF",
-            )
-        else:
-            log_a2 = []
 
         oo_dem2[te] = pd_te
         oo_af2[te] = pa_te_all
@@ -601,6 +670,8 @@ def run_hyperbrainnet_binary_ad_cn_cv(
     """
     if device is None:
         device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    if device.type == "cuda":
+        torch.backends.cudnn.benchmark = True
 
     subj_y = feat_dict["subj_y"]
     n_subj = len(subj_y)

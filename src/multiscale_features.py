@@ -23,6 +23,7 @@ import os
 import time
 import numpy as np
 import pandas as pd
+from joblib import Parallel, delayed
 from scipy.linalg import eigh
 
 STD_CHANNELS = [
@@ -385,7 +386,161 @@ def build_branch_views(data_dict):
     return dem_branches, af_branches
 
 
-def extract_or_load_hyperbrainnet_features(results_dir, rebuild=False, verbose=True):
+def _extract_subject_features(si, sid, idxs, y_s, mmse_s, epochs_path, f275_s):
+    """Strictly per-subject independent extraction (worker-safe for joblib.Parallel)."""
+    ep_mmap = np.load(epochs_path, mmap_mode="r")
+    if len(idxs) > 0 and (idxs[-1] - idxs[0] + 1 == len(idxs)):
+        ep_o = np.array(ep_mmap[idxs[0] : idxs[-1] + 1], dtype=np.float32)
+    else:
+        ep_o = ep_mmap[idxs].astype(np.float32)
+
+    ep_c = np.einsum("ij,kjt->kit", L_CSD, ep_o)
+    ep_car = np.einsum("ij,kjt->kit", L_CAR, ep_o)
+    K = ep_o.shape[0]
+    eps = 1e-10
+    N_CROPS = 9
+
+    # 1. Epoch-275 distributional + temporal MAD stats
+    e275_mean = np.mean(f275_s, axis=0)
+    med_275 = np.median(f275_s, axis=0)
+    e275_q10 = np.percentile(f275_s, 10, axis=0)
+    e275_q90 = np.percentile(f275_s, 90, axis=0)
+    e275_mad = np.median(np.abs(f275_s - med_275[None, :]), axis=0)
+
+    # 2. Multi-scale nonlinear complexity (HFD, KFD, MPE tau=1/2/4, DE, LL, Kurtosis)
+    ep_sub = ep_o[::2] if K > 220 else ep_o
+    x2 = ep_sub[:, :, : (ep_sub.shape[-1] // 2) * 2].reshape(ep_sub.shape[0], 19, -1, 2).mean(axis=-1)
+    x4 = ep_sub[:, :, : (ep_sub.shape[-1] // 4) * 4].reshape(ep_sub.shape[0], 19, -1, 4).mean(axis=-1)
+    xc = ep_sub - ep_sub.mean(axis=-1, keepdims=True)
+    kurt = np.mean(xc ** 4, axis=-1) / (np.mean(xc ** 2, axis=-1) ** 2 + 1e-8)
+    c_mat = np.concatenate([
+        _higuchi_fd(ep_sub, 8), _katz_fd(ep_sub),
+        _perm_ent_m3(ep_sub), _perm_ent_m3(x2), _perm_ent_m3(x4),
+        _dispersion_entropy(ep_sub, 5),
+        np.mean(np.abs(np.diff(ep_sub, axis=-1)), axis=-1),
+        np.log1p(np.maximum(kurt, 0.0)),
+    ], axis=1)
+    c_med = np.median(c_mat, axis=0)
+    c_mad = np.median(np.abs(c_mat - c_med[None, :]), axis=0)
+
+    # 3. CAR Microstates
+    m_dyn = _compute_microstate_dynamics(ep_car)
+
+    # 4. Single-pass FFT & cross-spectra for both A1-A2 and Surface Laplacian CSD
+    Xf_o = np.fft.rfft(ep_o * WIN[None, None, :], axis=-1)
+    Xf_c = np.fft.rfft(ep_c * WIN[None, None, :], axis=-1)
+    P_full_o = (np.abs(Xf_o) ** 2) / WIN_NORM
+    P_full_c = (np.abs(Xf_c) ** 2) / WIN_NORM
+
+    # Fine 1-Hz log relative PSD (19 x 44)
+    l_psd_1hz = np.zeros((19, 44), dtype=np.float32)
+    psd_mean = np.mean(P_full_o, axis=0)
+    tot_p = np.sum(psd_mean[:, TOT_M], axis=-1) + 1e-12
+    for k in range(44):
+        mk = (FREQS >= BIN_EDGES[k]) & (FREQS < BIN_EDGES[k + 1])
+        l_psd_1hz[:, k] = np.log10(np.sum(psd_mean[:, mk], axis=-1) / tot_p + 1e-8)
+
+    P_o = np.zeros((K, 8, 19), dtype=np.float32)
+    P_c = np.zeros((K, 8, 19), dtype=np.float32)
+    S_o = np.zeros((K, 9, 19, 19), dtype=np.complex64)
+    S_c = np.zeros((K, 9, 19, 19), dtype=np.complex64)
+    tot_c_ep = np.sum(P_full_c[:, :, TOT_M], axis=-1) + 1e-12
+    rb_c_ep = np.zeros((K, 19, 8), dtype=np.float32)
+
+    for bi, bm in enumerate(BM9):
+        nb = float(max(int(bm.sum()), 1))
+        Xbo, Xbc = Xf_o[:, :, bm], Xf_c[:, :, bm]
+        S_o[:, bi] = np.matmul(Xbo, np.swapaxes(np.conj(Xbo), -1, -2)) / nb
+        S_c[:, bi] = np.matmul(Xbc, np.swapaxes(np.conj(Xbc), -1, -2)) / nb
+        if bi < 8:
+            P_o[:, bi] = np.sum(P_full_o[:, :, bm], axis=-1)
+            P_c[:, bi] = np.sum(P_full_c[:, :, bm], axis=-1)
+            rb_c_ep[:, :, bi] = P_c[:, bi] / tot_c_ep
+
+    s_csd_rb_med = np.median(rb_c_ep, axis=0).ravel()
+
+    # Whole-recording Log-Euclidean SPD (9 bands x 190) for both A1-A2 and CSD
+    s_le_orig = np.zeros((9, 190), dtype=np.float32)
+    s_le_csd = np.zeros((9, 190), dtype=np.float32)
+    for bi in range(9):
+        for arr_S, dst in ((S_o[:, bi], s_le_orig), (S_c[:, bi], s_le_csd)):
+            C = np.real(arr_S.mean(axis=0)).astype(np.float64)
+            C = 0.5 * (C + C.T)
+            C = 0.98 * (C / (np.trace(C) + eps)) + 0.02 * (np.eye(19) / 19.0)
+            dst[bi] = (_spd_logm(C)[TI, TJ] * SW).astype(np.float32)
+
+    # Whole-recording static Coh, AEC, Spearman Copula (top 6 bands)
+    c_all, _, a_all, cp_all = _block_connectivity(S_o[:, :8], P_o)
+    s_coh6 = c_all[:6, TU[0], TU[1]]
+    s_aec6 = a_all[:6, TU[0], TU[1]]
+    s_cop6 = cp_all[:6, TU[0], TU[1]]
+
+    # Multi-scale dFC Brain-Graph Metastability (16s blocks & 34s blocks)
+    s_dfc16_mad = np.zeros(1120, dtype=np.float32)
+    s_dfc16_iqr = np.zeros(1120, dtype=np.float32)
+    g16 = []
+    for st in range(0, max(1, K - 8 + 1), 8):
+        ed = min(st + 8, K)
+        if ed - st < 4:
+            continue
+        c1, ic1, a1, cp1 = _block_connectivity(S_o[st:ed, :8], P_o[st:ed])
+        g16.append(np.concatenate([_graph_sum(c1), _graph_sum(ic1), _graph_sum(a1), _graph_sum(cp1)]))
+    if g16:
+        G16 = np.stack(g16, axis=0)
+        s_dfc16_mad = np.median(np.abs(G16 - np.median(G16, axis=0, keepdims=True)), axis=0)
+        s_dfc16_iqr = np.percentile(G16, 75, axis=0) - np.percentile(G16, 25, axis=0)
+
+    s_dfc34_mad = np.zeros(1120, dtype=np.float32)
+    s_dfc34_iqr = np.zeros(1120, dtype=np.float32)
+    s_dfc_edge_coh_mad = np.zeros(3 * 171, dtype=np.float32)
+    s_dfc_edge_aec_mad = np.zeros(3 * 171, dtype=np.float32)
+    g34, ec34, ea34 = [], [], []
+    for st in range(0, max(1, K - 16 + 1), 8):
+        ed = min(st + 16, K)
+        if ed - st < 6:
+            continue
+        c2, ic2, a2, cp2 = _block_connectivity(S_o[st:ed, :8], P_o[st:ed])
+        g34.append(np.concatenate([_graph_sum(c2), _graph_sum(ic2), _graph_sum(a2), _graph_sum(cp2)]))
+        ec34.append(c2[:3, TU[0], TU[1]].ravel())
+        ea34.append(a2[:3, TU[0], TU[1]].ravel())
+    if g34:
+        G34 = np.stack(g34, axis=0)
+        s_dfc34_mad = np.median(np.abs(G34 - np.median(G34, axis=0, keepdims=True)), axis=0)
+        s_dfc34_iqr = np.percentile(G34, 75, axis=0) - np.percentile(G34, 25, axis=0)
+        EC34 = np.stack(ec34, axis=0)
+        EA34 = np.stack(ea34, axis=0)
+        s_dfc_edge_coh_mad = np.median(np.abs(EC34 - np.median(EC34, axis=0, keepdims=True)), axis=0)
+        s_dfc_edge_aec_mad = np.median(np.abs(EA34 - np.median(EA34, axis=0, keepdims=True)), axis=0)
+
+    # 5. Multi-Crop BrainNetCNN Tensors (1 full + 9 overlapping 55% contiguous sub-recordings)
+    sub_M, sub_vs, sub_vd, sub_sidx, sub_full, sub_y = [], [], [], [], [], []
+    M0, vs0, vd0 = _extract_crop_tensors(S_o, P_o, S_c, P_c, f275_s)
+    sub_M.append(M0); sub_vs.append(vs0); sub_vd.append(vd0)
+    sub_sidx.append(si); sub_full.append(1); sub_y.append(y_s)
+
+    crop_len = max(60, int(0.55 * K))
+    starts = np.linspace(0, max(0, K - crop_len), N_CROPS, dtype=int)
+    for st in starts:
+        ed = min(st + crop_len, K)
+        Mc, vsc, vdc = _extract_crop_tensors(S_o[st:ed], P_o[st:ed], S_c[st:ed], P_c[st:ed], f275_s[st:ed])
+        sub_M.append(Mc); sub_vs.append(vsc); sub_vd.append(vdc)
+        sub_sidx.append(si); sub_full.append(0); sub_y.append(y_s)
+
+    return {
+        "si": si, "y_s": y_s, "mmse_s": mmse_s,
+        "le_orig": s_le_orig, "le_csd": s_le_csd, "coh6": s_coh6, "aec6": s_aec6, "cop6": s_cop6,
+        "log_psd_1hz": l_psd_1hz,
+        "ep275_mean": e275_mean, "ep275_med": med_275, "ep275_q10": e275_q10,
+        "ep275_q90": e275_q90, "ep275_mad": e275_mad,
+        "csd_rb_med": s_csd_rb_med, "comp_med": c_med, "comp_mad": c_mad, "micro_dyn": m_dyn,
+        "dfc16_mad": s_dfc16_mad, "dfc16_iqr": s_dfc16_iqr, "dfc34_mad": s_dfc34_mad, "dfc34_iqr": s_dfc34_iqr,
+        "dfc_edge_coh_mad": s_dfc_edge_coh_mad, "dfc_edge_aec_mad": s_dfc_edge_aec_mad,
+        "M_list": sub_M, "vs_list": sub_vs, "vd_list": sub_vd,
+        "sidx_list": sub_sidx, "full_list": sub_full, "y_list": sub_y,
+    }
+
+
+def extract_or_load_hyperbrainnet_features(results_dir, rebuild=False, verbose=True, n_jobs=None):
     """
     Load cached HyperBrainNet multi-scale features from `results/hyperbrainnet_features_cache.npz`
     or extract them in a single clean per-subject pass from `epochs_250hz_f16.npy` + `features_275_epochs.parquet`.
@@ -406,176 +561,58 @@ def extract_or_load_hyperbrainnet_features(results_dir, rebuild=False, verbose=T
     t0 = time.time()
     meta = pd.read_csv(os.path.join(results_dir, "epochs_metadata.csv"))
     X_ep275 = pd.read_parquet(os.path.join(results_dir, "features_275_epochs.parquet")).values.astype(np.float32)
-    ep_mmap = np.load(os.path.join(results_dir, "epochs_250hz_f16.npy"), mmap_mode="r")
+    epochs_path = os.path.join(results_dir, "epochs_250hz_f16.npy")
 
     subjs = pd.unique(meta["participant_id"].values)
     n_subj = len(subjs)
-    subj_y = np.zeros(n_subj, dtype=np.int64)
-    subj_mmse = np.zeros(n_subj, dtype=np.float32)
+    if n_jobs is None:
+        n_jobs = min(6, max(1, (os.cpu_count() or 2) - 1))
 
-    # Pillar II subject-level arrays
-    le_orig = np.zeros((n_subj, 9, 190), dtype=np.float32)
-    le_csd = np.zeros((n_subj, 9, 190), dtype=np.float32)
-    coh6 = np.zeros((n_subj, 6, 171), dtype=np.float32)
-    aec6 = np.zeros((n_subj, 6, 171), dtype=np.float32)
-    cop6 = np.zeros((n_subj, 6, 171), dtype=np.float32)
-    log_psd_1hz = np.zeros((n_subj, 19, 44), dtype=np.float32)
-    ep275_mean = np.zeros((n_subj, 275), dtype=np.float32)
-    ep275_med = np.zeros((n_subj, 275), dtype=np.float32)
-    ep275_q10 = np.zeros((n_subj, 275), dtype=np.float32)
-    ep275_q90 = np.zeros((n_subj, 275), dtype=np.float32)
-    ep275_mad = np.zeros((n_subj, 275), dtype=np.float32)
-    csd_rb_med = np.zeros((n_subj, 152), dtype=np.float32)
-    comp_med = np.zeros((n_subj, 152), dtype=np.float32)
-    comp_mad = np.zeros((n_subj, 152), dtype=np.float32)
-    micro_dyn = np.zeros((n_subj, 222), dtype=np.float32)
-    dfc16_mad = np.zeros((n_subj, 1120), dtype=np.float32)
-    dfc16_iqr = np.zeros((n_subj, 1120), dtype=np.float32)
-    dfc34_mad = np.zeros((n_subj, 1120), dtype=np.float32)
-    dfc34_iqr = np.zeros((n_subj, 1120), dtype=np.float32)
-    dfc_edge_coh_mad = np.zeros((n_subj, 3 * 171), dtype=np.float32)
-    dfc_edge_aec_mad = np.zeros((n_subj, 3 * 171), dtype=np.float32)
-
-    # Pillar I multi-crop lists (880 = 88 x [1 full + 9 55%-crops])
-    all_M, all_vs, all_vd, all_sidx, all_full, all_y = [], [], [], [], [], []
-    N_CROPS = 9
-    eps = 1e-10
-
+    part_ids = meta["participant_id"].values
+    y_col = meta["y"].values
+    mmse_col = meta["MMSE"].values
+    tasks = []
     for si, sid in enumerate(subjs):
-        idxs = np.where(meta["participant_id"].values == sid)[0]
-        y_s = int(meta["y"].values[idxs[0]])
-        subj_y[si] = y_s
-        subj_mmse[si] = float(meta["MMSE"].values[idxs[0]])
+        idxs = np.where(part_ids == sid)[0]
+        tasks.append((si, sid, idxs, int(y_col[idxs[0]]), float(mmse_col[idxs[0]]), X_ep275[idxs]))
 
-        if len(idxs) > 0 and (idxs[-1] - idxs[0] + 1 == len(idxs)):
-            ep_o = np.array(ep_mmap[idxs[0] : idxs[-1] + 1], dtype=np.float32)
-        else:
-            ep_o = ep_mmap[idxs].astype(np.float32)
-        ep_c = np.einsum("ij,kjt->kit", L_CSD, ep_o)
-        ep_car = np.einsum("ij,kjt->kit", L_CAR, ep_o)
-        f275_s = X_ep275[idxs]
-        K = ep_o.shape[0]
+    if verbose:
+        print(f"[HyperBrainNet Features] Extracting {n_subj} subjects with n_jobs={n_jobs}...")
+    res_list = Parallel(n_jobs=n_jobs)(
+        delayed(_extract_subject_features)(si, sid, idxs, y_s, mmse_s, epochs_path, f275_s)
+        for si, sid, idxs, y_s, mmse_s, f275_s in tasks
+    )
 
-        # 1. Epoch-275 distributional + temporal MAD stats
-        ep275_mean[si] = np.mean(f275_s, axis=0)
-        med_275 = np.median(f275_s, axis=0)
-        ep275_med[si] = med_275
-        ep275_q10[si] = np.percentile(f275_s, 10, axis=0)
-        ep275_q90[si] = np.percentile(f275_s, 90, axis=0)
-        ep275_mad[si] = np.median(np.abs(f275_s - med_275[None, :]), axis=0)
+    subj_y = np.array([r["y_s"] for r in res_list], dtype=np.int64)
+    subj_mmse = np.array([r["mmse_s"] for r in res_list], dtype=np.float32)
+    le_orig = np.stack([r["le_orig"] for r in res_list], axis=0)
+    le_csd = np.stack([r["le_csd"] for r in res_list], axis=0)
+    coh6 = np.stack([r["coh6"] for r in res_list], axis=0)
+    aec6 = np.stack([r["aec6"] for r in res_list], axis=0)
+    cop6 = np.stack([r["cop6"] for r in res_list], axis=0)
+    log_psd_1hz = np.stack([r["log_psd_1hz"] for r in res_list], axis=0)
+    ep275_mean = np.stack([r["ep275_mean"] for r in res_list], axis=0)
+    ep275_med = np.stack([r["ep275_med"] for r in res_list], axis=0)
+    ep275_q10 = np.stack([r["ep275_q10"] for r in res_list], axis=0)
+    ep275_q90 = np.stack([r["ep275_q90"] for r in res_list], axis=0)
+    ep275_mad = np.stack([r["ep275_mad"] for r in res_list], axis=0)
+    csd_rb_med = np.stack([r["csd_rb_med"] for r in res_list], axis=0)
+    comp_med = np.stack([r["comp_med"] for r in res_list], axis=0)
+    comp_mad = np.stack([r["comp_mad"] for r in res_list], axis=0)
+    micro_dyn = np.stack([r["micro_dyn"] for r in res_list], axis=0)
+    dfc16_mad = np.stack([r["dfc16_mad"] for r in res_list], axis=0)
+    dfc16_iqr = np.stack([r["dfc16_iqr"] for r in res_list], axis=0)
+    dfc34_mad = np.stack([r["dfc34_mad"] for r in res_list], axis=0)
+    dfc34_iqr = np.stack([r["dfc34_iqr"] for r in res_list], axis=0)
+    dfc_edge_coh_mad = np.stack([r["dfc_edge_coh_mad"] for r in res_list], axis=0)
+    dfc_edge_aec_mad = np.stack([r["dfc_edge_aec_mad"] for r in res_list], axis=0)
 
-        # 2. Multi-scale nonlinear complexity (HFD, KFD, MPE tau=1/2/4, DE, LL, Kurtosis)
-        ep_sub = ep_o[::2] if K > 220 else ep_o
-        x2 = ep_sub[:, :, : (ep_sub.shape[-1] // 2) * 2].reshape(ep_sub.shape[0], 19, -1, 2).mean(axis=-1)
-        x4 = ep_sub[:, :, : (ep_sub.shape[-1] // 4) * 4].reshape(ep_sub.shape[0], 19, -1, 4).mean(axis=-1)
-        xc = ep_sub - ep_sub.mean(axis=-1, keepdims=True)
-        kurt = np.mean(xc ** 4, axis=-1) / (np.mean(xc ** 2, axis=-1) ** 2 + 1e-8)
-        c_mat = np.concatenate([
-            _higuchi_fd(ep_sub, 8), _katz_fd(ep_sub),
-            _perm_ent_m3(ep_sub), _perm_ent_m3(x2), _perm_ent_m3(x4),
-            _dispersion_entropy(ep_sub, 5),
-            np.mean(np.abs(np.diff(ep_sub, axis=-1)), axis=-1),
-            np.log1p(np.maximum(kurt, 0.0)),
-        ], axis=1)
-        cm = np.median(c_mat, axis=0)
-        comp_med[si] = cm
-        comp_mad[si] = np.median(np.abs(c_mat - cm[None, :]), axis=0)
-
-        # 3. CAR Microstates
-        micro_dyn[si] = _compute_microstate_dynamics(ep_car)
-
-        # 4. Single-pass FFT & cross-spectra for both A1-A2 and Surface Laplacian CSD
-        Xf_o = np.fft.rfft(ep_o * WIN[None, None, :], axis=-1)
-        Xf_c = np.fft.rfft(ep_c * WIN[None, None, :], axis=-1)
-        P_full_o = (np.abs(Xf_o) ** 2) / WIN_NORM
-        P_full_c = (np.abs(Xf_c) ** 2) / WIN_NORM
-
-        # Fine 1-Hz log relative PSD (19 x 44)
-        psd_mean = np.mean(P_full_o, axis=0)
-        tot_p = np.sum(psd_mean[:, TOT_M], axis=-1) + 1e-12
-        for k in range(44):
-            mk = (FREQS >= BIN_EDGES[k]) & (FREQS < BIN_EDGES[k + 1])
-            log_psd_1hz[si, :, k] = np.log10(np.sum(psd_mean[:, mk], axis=-1) / tot_p + 1e-8)
-
-        P_o = np.zeros((K, 8, 19), dtype=np.float32)
-        P_c = np.zeros((K, 8, 19), dtype=np.float32)
-        S_o = np.zeros((K, 9, 19, 19), dtype=np.complex64)
-        S_c = np.zeros((K, 9, 19, 19), dtype=np.complex64)
-        tot_c_ep = np.sum(P_full_c[:, :, TOT_M], axis=-1) + 1e-12
-        rb_c_ep = np.zeros((K, 19, 8), dtype=np.float32)
-
-        for bi, bm in enumerate(BM9):
-            nb = float(max(int(bm.sum()), 1))
-            Xbo, Xbc = Xf_o[:, :, bm], Xf_c[:, :, bm]
-            S_o[:, bi] = np.matmul(Xbo, np.swapaxes(np.conj(Xbo), -1, -2)) / nb
-            S_c[:, bi] = np.matmul(Xbc, np.swapaxes(np.conj(Xbc), -1, -2)) / nb
-            if bi < 8:
-                P_o[:, bi] = np.sum(P_full_o[:, :, bm], axis=-1)
-                P_c[:, bi] = np.sum(P_full_c[:, :, bm], axis=-1)
-                rb_c_ep[:, :, bi] = P_c[:, bi] / tot_c_ep
-
-        csd_rb_med[si] = np.median(rb_c_ep, axis=0).ravel()
-
-        # Whole-recording Log-Euclidean SPD (9 bands x 190) for both A1-A2 and CSD
-        for bi in range(9):
-            for arr_S, dst in ((S_o[:, bi], le_orig), (S_c[:, bi], le_csd)):
-                C = np.real(arr_S.mean(axis=0)).astype(np.float64)
-                C = 0.5 * (C + C.T)
-                C = 0.98 * (C / (np.trace(C) + eps)) + 0.02 * (np.eye(19) / 19.0)
-                dst[si, bi] = (_spd_logm(C)[TI, TJ] * SW).astype(np.float32)
-
-        # Whole-recording static Coh, AEC, Spearman Copula (top 6 bands)
-        c_all, _, a_all, cp_all = _block_connectivity(S_o[:, :8], P_o)
-        coh6[si] = c_all[:6, TU[0], TU[1]]
-        aec6[si] = a_all[:6, TU[0], TU[1]]
-        cop6[si] = cp_all[:6, TU[0], TU[1]]
-
-        # Multi-scale dFC Brain-Graph Metastability (16s blocks & 34s blocks)
-        g16 = []
-        for st in range(0, max(1, K - 8 + 1), 8):
-            ed = min(st + 8, K)
-            if ed - st < 4:
-                continue
-            c1, ic1, a1, cp1 = _block_connectivity(S_o[st:ed, :8], P_o[st:ed])
-            g16.append(np.concatenate([_graph_sum(c1), _graph_sum(ic1), _graph_sum(a1), _graph_sum(cp1)]))
-        if g16:
-            G16 = np.stack(g16, axis=0)
-            dfc16_mad[si] = np.median(np.abs(G16 - np.median(G16, axis=0, keepdims=True)), axis=0)
-            dfc16_iqr[si] = np.percentile(G16, 75, axis=0) - np.percentile(G16, 25, axis=0)
-
-        g34, ec34, ea34 = [], [], []
-        for st in range(0, max(1, K - 16 + 1), 8):
-            ed = min(st + 16, K)
-            if ed - st < 6:
-                continue
-            c2, ic2, a2, cp2 = _block_connectivity(S_o[st:ed, :8], P_o[st:ed])
-            g34.append(np.concatenate([_graph_sum(c2), _graph_sum(ic2), _graph_sum(a2), _graph_sum(cp2)]))
-            ec34.append(c2[:3, TU[0], TU[1]].ravel())
-            ea34.append(a2[:3, TU[0], TU[1]].ravel())
-        if g34:
-            G34 = np.stack(g34, axis=0)
-            dfc34_mad[si] = np.median(np.abs(G34 - np.median(G34, axis=0, keepdims=True)), axis=0)
-            dfc34_iqr[si] = np.percentile(G34, 75, axis=0) - np.percentile(G34, 25, axis=0)
-            EC34 = np.stack(ec34, axis=0)
-            EA34 = np.stack(ea34, axis=0)
-            dfc_edge_coh_mad[si] = np.median(np.abs(EC34 - np.median(EC34, axis=0, keepdims=True)), axis=0)
-            dfc_edge_aec_mad[si] = np.median(np.abs(EA34 - np.median(EA34, axis=0, keepdims=True)), axis=0)
-
-        # 5. Multi-Crop BrainNetCNN Tensors (1 full + 9 overlapping 55% contiguous sub-recordings)
-        M0, vs0, vd0 = _extract_crop_tensors(S_o, P_o, S_c, P_c, f275_s)
-        all_M.append(M0); all_vs.append(vs0); all_vd.append(vd0)
-        all_sidx.append(si); all_full.append(1); all_y.append(y_s)
-
-        crop_len = max(60, int(0.55 * K))
-        starts = np.linspace(0, max(0, K - crop_len), N_CROPS, dtype=int)
-        for st in starts:
-            ed = min(st + crop_len, K)
-            Mc, vsc, vdc = _extract_crop_tensors(S_o[st:ed], P_o[st:ed], S_c[st:ed], P_c[st:ed], f275_s[st:ed])
-            all_M.append(Mc); all_vs.append(vsc); all_vd.append(vdc)
-            all_sidx.append(si); all_full.append(0); all_y.append(y_s)
-
-        if verbose and ((si + 1) % 22 == 0 or si == n_subj - 1):
-            print(f"  [HyperBrainNet Features] Extracted {si+1}/{n_subj} subjects ({time.time()-t0:.1f}s)")
+    all_M = [x for r in res_list for x in r["M_list"]]
+    all_vs = [x for r in res_list for x in r["vs_list"]]
+    all_vd = [x for r in res_list for x in r["vd_list"]]
+    all_sidx = [x for r in res_list for x in r["sidx_list"]]
+    all_full = [x for r in res_list for x in r["full_list"]]
+    all_y = [x for r in res_list for x in r["y_list"]]
 
     M_conn_f16 = np.stack(all_M, axis=0).astype(np.float16)
     v_stat = np.stack(all_vs, axis=0).astype(np.float32)

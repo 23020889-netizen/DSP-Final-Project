@@ -6,6 +6,7 @@ results/epochs_250hz_f16.npy
 results/features_275_epochs.parquet
 results/hyperbrainnet_features_cache.npz
 results/multiprotocol_cache/
+results/raw_dsp_cache/
 
 # Legacy superseded Model 4 artifacts (replaced by HyperBrainNet)
 models/hybrid_eegnet_*.pt
