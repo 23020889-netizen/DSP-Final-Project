@@ -1,0 +1,47 @@
+:root{--ink:#1d1d1f;--muted:#606066;--blue:#0066cc;--line:#e1e2e6}
+body,.stApp,.stMarkdown,p,h1,h2,h3,button,input{font-family:system-ui,"Segoe UI",sans-serif!important}
+.stMainBlockContainer{padding:3.4rem 3.5% 4rem;max-width:1550px}
+h1{font-size:36px!important;letter-spacing:-1.25px;padding:0!important;line-height:1.2!important}
+h2,h3{font-size:21px!important;letter-spacing:-.5px;padding-block:4px!important}
+.stCaptionContainer,.stCaptionContainer p{color:var(--muted);font-size:14px}
+.stApp button{border-radius:10px}
+.stMain .stButton button,.stMain .stPopover button{font-weight:500}
+[data-testid=stSidebar]{min-width:210px;max-width:218px;border-right:1px solid var(--line)}
+[data-testid=stSidebarUserContent]{padding:0!important;margin-inline:-16px}
+[data-testid=stSidebar] .stButton button{justify-content:flex-start;border:none;padding:10px 12px}
+[data-testid=stSidebar] .stButton p{font-size:15px}
+[data-testid=stSidebar] button[kind=secondary]{background:white}
+[data-testid=stSidebar] button[kind=secondary]:hover{background:#f5f5f7}
+[data-testid=stSidebar] button[kind=primary]{color:#005bbb;background:#e8f2ff}
+[data-testid=stSidebar] .stVerticalBlock{gap:6px}
+.brand{display:flex;gap:8px;align-items:center;font-size:21px;font-weight:700;letter-spacing:-.8px;margin:4px 6px 24px}
+.mark{display:flex;align-items:center;justify-content:center;gap:2px;flex:none;width:34px;height:34px;background:#0066cc;border-radius:10px}
+.mark i{width:2px;height:6px;border-radius:3px;background:white}.mark i:nth-child(2){height:14px}.mark i:nth-child(3){height:23px}.mark i:nth-child(4){height:12px}
+.status{display:flex;align-items:center;gap:8px 18px;flex-wrap:wrap;color:var(--muted);font-size:14px;margin:0 0 4px}
+.status b{color:var(--ink);font-weight:600}
+.sim{color:#894706;background:#fff0d3;padding:4px 10px;border-radius:8px}
+.st-key-preview,.st-key-panels,.st-key-transport,.st-key-scores,.st-key-comparison,.st-key-quality{background:white;border-radius:16px;border:1px solid var(--line);padding:18px 20px}
+.stPlotlyChart{border-radius:14px;overflow:hidden;background:white}
+.st-key-preview .stMultiSelect,.st-key-preview .stNumberInput,.st-key-preview .stSelectbox{background:#f5f5f7;padding:6px 10px;border-radius:10px}
+.st-key-preview .stMultiSelect [data-baseweb=tag]{background:#e7f2ff;color:#004f9e}
+.st-key-preview .stMultiSelect [data-baseweb=tag] svg{color:#004f9e}
+.st-key-transport{padding:12px 16px}
+.st-key-transport .stButton button{width:100%}
+.st-key-shortcuts button{height:58px}
+@media(max-width:1060px){
+.stMainBlockContainer{padding-inline:16px}
+h1{font-size:31px!important}
+.st-key-preview,.st-key-panels,.st-key-scores,.st-key-comparison{padding:12px}
+.stApp button p{font-size:14px!important}
+.status{gap:6px 12px}
+.st-key-shortcuts [data-testid=stHorizontalBlock]{flex-wrap:wrap}
+.st-key-shortcuts [data-testid=stColumn]{min-width:150px}
+}
+.preview-note{background:#fff2d8;color:#724008;border:1px solid #efd9ac;border-radius:12px;padding:12px 16px;font-size:15px}
+[data-testid=stMetric]{background:white;padding:10px 14px;border-radius:12px}
+[data-testid=stMetricValue]{font-weight:600;letter-spacing:-.6px}
+@media(max-width:1060px){
+[data-testid=stMetric]{padding:8px}
+[data-testid=stMetricLabel] p{font-size:13px!important;white-space:normal!important}
+[data-testid=stMetricValue]{font-size:25px}
+}

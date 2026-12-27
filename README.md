@@ -10,29 +10,18 @@
 
 ```text
 DSP-Final-Project/
-├── EEG_Data_Analysis.ipynb                  # Phần 1: Phân tích khám phá dữ liệu (EDA) OpenNeuro ds004504
-├── 02_DSP_Preprocessing.ipynb               # Phần 2: Lọc nhiễu DSP (Notch 50Hz, Butterworth 0.5-45Hz, CAR, FastICA)
-├── 03_Signal_Visualization_Topomap.ipynb    # Phần 3: Welch PSD, STFT, Morlet CWT, Topomap + FDR, Coherence
-├── 04_ML_DL_and_Statistics.ipynb            # Phần 4: 3 Baseline + Deep Learning HyperBrainNet, Training Logs & XAI
-├── src/
-│   ├── dsp_pipeline.py                      # Chuỗi lọc số không méo pha, CAR, FastICA & phân đoạn epoch
-│   ├── epoch_cache.py                       # Tự động dựng cache 33.258 epoch @ 250 Hz (µV) + 275 đặc trưng DSP
-│   ├── features.py                          # Trích xuất 275 đặc trưng DSP đa miền (dùng cho 3 Baseline)
-│   ├── visualization.py                     # Hàm vẽ PSD, STFT/CWT, Topomap, mạng kết nối Coherence
-│   ├── multiscale_features.py               # Trích xuất song song độc lập CSD, SPD, Microstates, dFC & Multi-Crop
-│   ├── hyperbrainnet.py                     # Kiến trúc PyTorch GPU HyperBrainNet (BrainNetCNN + Dual-Axis MS-RDCNet-CSD)
-│   ├── inference.py                         # Nạp checkpoint đa seed (`weights_only=True`) & tái lập dự đoán OOF
-│   ├── multiprotocol.py                     # Kiểm định đa giao thức 5×5 Repeated CV & LOSO-88 (`--loso-full`)
-│   ├── dsp_raw_audit.py                     # Kiểm chứng đối xứng Raw tự lọc DSP (Phần 2) vs Data/derivatives/
-│   └── eegnet.py                            # Kiến trúc EEGNet/Hybrid EEGNet thăm dò trước đó
-├── tests/
-│   └── test_reproducibility.py              # Bộ kiểm thử tự động checkpoint đa seed, cache, metric & đường dẫn
-├── models/                                  # 10 checkpoint đa seed HyperBrainNet (58.2 MB, 3/5 seeds đầy đủ) + Baselines
-├── results/                                 # Kết quả CSV/JSON, multiprotocol_audit.json, dsp_raw_vs_derivatives & 9.600 log
-├── figures/                                 # Toàn bộ đồ thị 300 DPI (fig1..fig19) và sơ đồ khối hệ thống
-├── Bao_cao_Do_an_DSP_EEG.docx               # Báo cáo đồ án hoàn chỉnh (chuẩn học thuật đen–trắng, native OMML)
-├── Four_Models_Architecture_Diagrams.pptx   # Sơ đồ khối 3 Baseline & HyperBrainNet (PowerPoint chỉnh sửa được)
-└── *_Diagram.pptx                           # 4 sơ đồ khối bộ lọc DSP (Notch, Butterworth SOS, CAR, FastICA)
+├── notebooks/           # Notebook phân tích dữ liệu, DSP, trực quan hóa và ML
+├── docs/                # Hướng dẫn NeuroScope, báo cáo Word và tài liệu thiết kế
+│   ├── reports/         # Báo cáo Word
+│   ├── slides/          # Sơ đồ PowerPoint
+│   └── specs/           # Đặc tả và kế hoạch NeuroScope
+├── scripts/             # Ứng dụng Streamlit, benchmark và kiểm thử trình duyệt
+├── src/                 # Pipeline DSP, trích đặc trưng và kiến trúc mô hình nghiên cứu
+├── models/              # Checkpoint đã lưu
+├── results/             # Kết quả nghiên cứu CSV và JSON
+├── figures/             # Biểu đồ và sơ đồ
+├── tests/               # Kiểm thử Python
+└── .streamlit/          # Cấu hình giao diện và máy chủ
 ```
 
 ---
@@ -75,6 +64,8 @@ Chạy song song trên đúng cùng 5 phép chia bệnh nhân bằng chuỗi l�
 
 ## 3. Hướng dẫn tải dữ liệu & tái lập thực nghiệm
 
+Xem [mục NeuroScope](#4-neuroscope--ứng-dụng-trình-diễn-eeg) để chạy app bằng các checkpoint đã có.
+
 Tập dữ liệu gốc (~5.38 GB) được loại trừ khỏi Git theo quy chuẩn dung lượng và có thể tải miễn phí từ **OpenNeuro `ds004504`** (giấy phép CC0):
 
 ```bash
@@ -103,3 +94,15 @@ python -m src.multiprotocol --loso-full --device cuda --jobs 8 --gpu-jobs 3
 # 4. (Tùy chọn) Tái lập đối chứng Raw tự lọc DSP (Phần 2) vs Data/derivatives/
 python -m src.dsp_raw_audit --jobs 6 --device cuda
 ```
+
+---
+
+Bốn notebook nằm trong [notebooks/](notebooks/). Khởi động Jupyter từ gốc dự án với `export DSP_PROJECT_DIR="$PWD"` trong Bash hoặc `$env:DSP_PROJECT_DIR = $PWD.Path` trong PowerShell. Biến này giúp kernel tìm `src/` và `Data/` khi mở notebook trong thư mục con.
+
+## 4. NeuroScope · Ứng dụng trình diễn EEG
+
+[Hướng dẫn cài đặt và chạy NeuroScope](docs/NEUROSCOPE.md) · [Kịch bản demo](docs/DEMO.md) · [Hợp đồng tích hợp DSP và AI](docs/INTEGRATION.md).
+
+Từ thư mục gốc, sau khi kích hoạt môi trường NeuroScope, chạy `python -m streamlit run scripts/app.py` và mở [localhost:8501](http://localhost:8501). NeuroScope đọc DSP, checkpoint và bảng dự đoán của nhóm. Trang **Đánh giá** mở được ngay với kết quả đã lưu của 88 người. Để chạy suy luận trên CPU, dùng môi trường trong `requirements.lock` và chọn **Derivatives** của ds004504. Với mẫu `sub-010` đã đặt trong `Data/`, bấm **Mở EEG thật** → **Phân loại AI** → **Chạy phân loại**.
+
+HyperBrainNet có 5 fold cho mỗi bài toán ba lớp và AD/CN. [Mã suy luận của nhóm](src/inference.py) sử dụng đủ 3 seed ở nhánh I và 5 seed cho mỗi trục ở nhánh II. Mục Đánh giá hiển thị riêng đối chứng Raw DSP với Derivatives và kết quả 5×5 CV, LOSO-88. Ba baseline có checkpoint fold 0. AI Preview chỉ minh họa giao diện.
