@@ -20,7 +20,7 @@ Cần [Python 3.13](https://www.python.org/downloads/) (tối thiểu 3.12) và 
 | Windows | Bấm đúp `NeuroScope.bat` |
 | Linux, macOS, WSL | `bash neuroscope.sh` |
 
-Lần đầu, chương trình cài thư viện theo `requirements.lock` vào `.venv-app` rồi mở trình duyệt. Các lần sau mở ngay, không cần mạng. Nếu cổng 8501 bận, chương trình chọn cổng trống kế tiếp và in địa chỉ. Khi mạng trên Linux chặn download.pytorch.org, thêm `--pypi-torch` (tải thêm vài GB CUDA). Trên Windows và macOS (chip Apple), PyTorch CPU luôn lấy từ PyPI.
+Lần đầu, chương trình cài thư viện theo `requirements.lock` vào `.venv-app` rồi mở trình duyệt. Thư viện chiếm khoảng 2 GB. Các lần sau mở ngay, không cần mạng. Nếu cổng 8501 bận, chương trình chọn cổng trống kế tiếp và in địa chỉ. Khi mạng trên Linux chặn download.pytorch.org, thêm `--pypi-torch` (tải thêm vài GB CUDA). Trên Windows và macOS (chip Apple), PyTorch CPU luôn lấy từ PyPI.
 
 ### Docker
 
@@ -28,7 +28,7 @@ Lần đầu, chương trình cài thư viện theo `requirements.lock` vào `.v
 docker compose up --build
 ```
 
-Mở [localhost:8501](http://localhost:8501). Container chỉ mở cổng cho máy đang chạy và đọc `Data/` ở chế độ chỉ đọc. Image không chứa EEG.
+Mở [localhost:8501](http://localhost:8501). Container chỉ mở cổng cho máy đang chạy và đọc `Data/` ở chế độ chỉ đọc. Image khoảng 3 GB và không chứa EEG.
 
 ### Tạo gói demo
 
