@@ -1,4 +1,4 @@
-import os, tempfile, csv, json
+import os, re, tempfile, csv, json
 from pathlib import Path
 from dataclasses import dataclass
 import numpy as np
@@ -22,6 +22,7 @@ class Record:
     names: list
     source: str
     uid: str = ""
+    note: str = ""  # how the reader renamed or dropped channels
 
     @property
     def sec(self):
@@ -171,6 +172,84 @@ def read_set(path, source="Raw", uid=""):
         ) from e
 
 
+EDF_LABEL = re.compile(
+    r"(?:EEG[ _-]*)?([A-Z]{1,3}[0-9]{0,2})"
+    r"(?:[ _-]+(?:REF|LE|AR|AVG?|AVE|[AM][12]|[AM]1\+?[AM]2))?\.*",
+    re.IGNORECASE,
+)
+SAME_SITE = {"T7": "T3", "T8": "T4", "P7": "T5", "P8": "T6"}  # 10-10 and 10-20 names
+
+
+def edf_channels(labels):
+    """Map each label such as "EEG Fp1-REF" to its electrode, skipping everything else."""
+    import mne
+
+    known = mne.channels.make_standard_montage("colin27_1020").ch_names
+    known = {n.casefold(): SAME_SITE.get(n, n) for n in known}
+    found = {}
+    for i, label in enumerate(labels):
+        match = EDF_LABEL.fullmatch(label)
+        if match and match[1].casefold() in known:
+            found[i] = known[match[1].casefold()]
+    return found
+
+
+def edf_header(path):
+    """Labels, units and sampling rates, straight from the fixed-width EDF header."""
+    with open(path, "rb") as f:
+        main = f.read(256).decode("latin-1")
+        n = int(main[252:256])
+        if not main.startswith("0 ") or n < 1:
+            raise Problem("Tệp không đúng định dạng EDF.")
+        if main[192:197] == "EDF+D":
+            raise Problem("Cần EEG liên tục. Tệp EDF+D có khoảng ngắt.")
+        fields = f.read(256 * n).decode("latin-1")
+
+    def column(start, width):
+        block = fields[start * n : (start + width) * n]
+        return [block[i * width : (i + 1) * width].strip() for i in range(n)]
+
+    seconds = float(main[244:252])
+    rates = [int(v) / seconds for v in column(216, 8)]
+    return column(0, 16), column(96, 8), rates
+
+
+def read_edf(path, source="Raw", uid=""):
+    try:
+        import mne
+
+        labels, units, rates = edf_header(path)
+        found = edf_channels(labels)
+        if set(CHANNELS) <= set(found.values()):
+            found = {i: name for i, name in found.items() if name in CHANNELS}
+        if not found:
+            raise Problem("Không thấy kênh EEG đặt tên theo hệ 10–20 trong tệp EDF.")
+        if len(set(found.values())) != len(found):
+            raise Problem("Tệp EDF có nhiều kênh cho cùng một điện cực.")
+        if not {units[i] for i in found} <= {"uV", "µV", "mV", "V"}:
+            raise Problem("Đơn vị kênh EEG trong EDF phải là µV, mV hoặc V.")
+        if len({rates[i] for i in found}) != 1:
+            raise Problem("Các kênh EEG trong EDF phải cùng tần số lấy mẫu.")
+        raw = mne.io.read_raw_edf(
+            path, include=[labels[i] for i in found], preload=True, verbose="ERROR"
+        )
+        x = raw.get_data(picks=[labels[i] for i in found]) * 1e6
+        renamed = [f"{labels[i]} → {n}" for i, n in found.items() if labels[i] != n]
+        dropped = [
+            v for i, v in enumerate(labels) if i not in found and "Annotations" not in v
+        ]
+        note = " · ".join(
+            title + ", ".join(items)
+            for title, items in [("Đổi tên: ", renamed), ("Bỏ qua: ", dropped)]
+            if items
+        )
+        return Record(x, raw.info["sfreq"], list(found.values()), source, uid, note)
+    except Problem:
+        raise
+    except Exception as e:
+        raise Problem("Không đọc được .edf. Cần EDF hoặc EDF+ liên tục.") from e
+
+
 def upload(files, source):
     try:
         return _upload(files, source)
@@ -183,14 +262,15 @@ def _upload(files, source):
         paths = []
         for f in files:
             p = Path(directory) / basename(f.name)
-            if p.exists() or p.suffix.lower() not in [".set", ".fdt"]:
+            if p.exists() or p.suffix.lower() not in [".set", ".fdt", ".edf"]:
                 raise Problem("Tệp trùng hoặc sai loại.")
             p.write_bytes(f.getvalue())
-            if p.suffix.lower() == ".set":
+            if p.suffix.lower() != ".fdt":
                 paths.append(p)
-        if len(paths) != 1:
-            raise Problem("Chọn đúng một .set cùng .fdt nếu có.")
-        return read_set(paths[0], source)
+        if len(paths) != 1 or (paths[0].suffix.lower() == ".edf" and len(files) > 1):
+            raise Problem("Chọn đúng một .set cùng .fdt nếu có, hoặc một .edf.")
+        read = read_edf if paths[0].suffix.lower() == ".edf" else read_set
+        return read(paths[0], source)
 
 
 def montage(r):

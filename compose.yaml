@@ -1,0 +1,9 @@
+# docker compose up --build   →  http://localhost:8501
+services:
+  neuroscope:
+    build: .
+    image: neuroscope
+    ports:
+      - "127.0.0.1:8501:8501"
+    volumes:
+      - ./Data:/app/Data:ro

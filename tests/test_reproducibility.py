@@ -144,7 +144,9 @@ def test_metrics_and_missing_audit(tmp_path):
 
 
 def test_notebooks_have_no_machine_specific_paths():
-    for path in glob.glob(os.path.join(ROOT, "*.ipynb")):
+    paths = glob.glob(os.path.join(ROOT, "notebooks", "*.ipynb"))
+    assert paths
+    for path in paths:
         with open(path, encoding="utf-8") as f:
             code = "\n".join("".join(c["source"]) for c in json.load(f)["cells"] if c["cell_type"] == "code")
         assert not re.search(r"[A-Za-z]:\\\\?Users|/home/|/Users/", code), path

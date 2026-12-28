@@ -1,0 +1,10 @@
+# Chỉ gửi vào image những gì app cần. EEG được gắn vào lúc chạy.
+*
+!.streamlit/config.toml
+!requirements.lock
+!scripts/
+!src/
+!models/
+!results/*.csv
+!results/*.json
+**/__pycache__

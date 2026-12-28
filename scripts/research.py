@@ -166,6 +166,24 @@ def check_record(r, source):
     )
 
 
+def check_filtered(r):
+    """
+    Uploads carry whatever source the user picked. ds004504 Derivatives are band-passed to 0.5-45 Hz,
+    so almost nothing is left above 46 Hz. Power 46-100 Hz over 1-40 Hz, median of the channels, on the
+    88 + 88 recordings: Derivatives <= 0.0006, Raw >= 0.028.
+    """
+    from scipy.signal import welch
+
+    if not hasattr(r, "_high_ratio"):
+        f, p = welch(r.x, r.fs, nperseg=int(2 * r.fs), axis=-1)
+        high = p[:, (f >= 46) & (f <= 100)].sum(1)
+        r._high_ratio = np.median(high / p[:, (f >= 1) & (f <= 40)].sum(1))
+    require(
+        r._high_ratio < 0.004,
+        "Tệp còn nhiều năng lượng trên 45 Hz nên giống EEG Raw. AI chỉ nhận Derivatives đã lọc 0,5–45 Hz.",
+    )
+
+
 def pipeline(r, config):
     from src.dsp_pipeline import STD_CHANNELS, preprocess_raw_eeg
     from threadpoolctl import threadpool_limits
@@ -230,9 +248,8 @@ def inputs(r, expected=None):
     return epochs, features, keep
 
 
-def hyperbrainnet(feat, fold, binary=False, *, return_pillars=False):
-    import torch
-    from src.inference import load_checkpoint, n_seeds, predict_3class, predict_ad_cn
+def load_fold(fold, binary=False):
+    from src.inference import load_checkpoint, n_seeds
 
     task = "ad_cn" if binary else "3class"
     ckpt = load_checkpoint(verified(f"models/hyperbrainnet_{task}_fold{fold}.pt"))
@@ -241,6 +258,28 @@ def hyperbrainnet(feat, fold, binary=False, *, return_pillars=False):
         n_seeds(ckpt["pillar1"]) == 3 and all(n_seeds(ckpt[k]) == 5 for k in axes),
         "Checkpoint thiếu seed của HyperBrainNet.",
     )
+    return ckpt
+
+
+def explain(feat, fold, names, binary=False):
+    """Saliency (seed, class, electrode in the order of `names`) and branch attention of each axis."""
+    from src.dsp_pipeline import STD_CHANNELS
+    from src.inference import explain_3class, explain_ad_cn
+
+    result = (explain_ad_cn if binary else explain_3class)(
+        load_fold(fold, binary), feat, [0]
+    )
+    order = [STD_CHANNELS.index(n) for n in names]
+    result["saliency"] = result["saliency"][..., order]
+    require(np.isfinite(result["saliency"]).all(), "Bản đồ XAI không hữu hạn.")
+    return result
+
+
+def hyperbrainnet(feat, fold, binary=False, *, return_pillars=False):
+    import torch
+    from src.inference import predict_3class, predict_ad_cn
+
+    ckpt = load_fold(fold, binary)
     with torch.inference_mode():
         predict = predict_ad_cn if binary else predict_3class
         predictions = predict(ckpt, feat, [0])
@@ -260,6 +299,8 @@ def infer_group(r, selected, protocol, binary=False):
 
     counts, three, two = protocol
     check_record(r, "Derivatives")
+    if not r.uid:
+        check_filtered(r)
     fold = (two if binary else three).get(r.uid) if r.uid else 0
     require(fold is not None, "Không có fold kiểm tra phù hợp.")
     require(
@@ -292,6 +333,7 @@ def infer_group(r, selected, protocol, binary=False):
                     scores, entry["pillars"] = hyperbrainnet(
                         feat, fold, binary, return_pillars=True
                     )
+                    entry["xai"] = explain(feat, fold, r.names, binary)
                 label = (["AD", "CN"] if binary else LABELS)[np.argmax(scores)]
             else:
                 if bundle is None:
