@@ -144,13 +144,19 @@ with slot(view_mode * len(pages) + s.page, 3 * len(pages)):
                     pool = [k for k in files if k[1] == kind]
                     if pool:
                         person = st.selectbox(
-                            "Đối tượng", pool, format_func=lambda k: k[0]
+                            "Đối tượng",
+                            pool,
+                            format_func=lambda k: k[0],
+                            key=f"ds_person_{kind}",
                         )
                         path = st.selectbox(
-                            "Bản ghi", files[person], format_func=lambda v: v.name
+                            "Bản ghi",
+                            files[person],
+                            format_func=lambda v: v.name,
+                            key=f"ds_path_{kind}_{person[0]}",
                         )
                         if st.button("Nạp EEG"):
-                            load(lambda: read_set(path, kind, person[0]))
+                            load(lambda: read_set(path, person[1], person[0]))
                         if st.button("Ngẫu nhiên"):
                             choice = random.choice(pool)
                             load(lambda: read_set(files[choice][0], kind, choice[0]))
