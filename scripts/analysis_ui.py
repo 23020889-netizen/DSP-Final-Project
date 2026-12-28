@@ -310,7 +310,7 @@ def heat(data, t, key, limits=None, offset=0, end=None):
     )
 
 
-def maps(r, values, limits=None, labels=None):
+def maps(r, values, limits=None, labels=None, unit=None):
     from topography import render
 
     key = (
@@ -318,12 +318,13 @@ def maps(r, values, limits=None, labels=None):
         np.asarray(values).tobytes(),
         tuple(limits or []),
         tuple(labels or []),
+        unit,
     )
     try:
         if key not in s.images:
             if len(s.images) >= 4:
                 s.images.pop(next(iter(s.images)))
-            s.images[key] = render(r, values, limits, labels)
+            s.images[key] = render(r, values, limits, labels, unit)
         encoded = s.images[key]
     except Problem as e:
         return st.info(str(e))

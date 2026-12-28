@@ -148,8 +148,8 @@ if not s.page and not s.blind:
                     )
             else:
                 up = st.file_uploader(
-                    "EEGLAB · µV",
-                    ["set", "fdt"],
+                    "EEGLAB (.set, .fdt) · µV hoặc EDF (.edf)",
+                    ["set", "fdt", "edf"],
                     accept_multiple_files=True,
                     key=f"upload_{s.generation}",
                 )
@@ -247,6 +247,8 @@ if not s.page:
         st.write(
             f"{r.x.shape[1]} mẫu/kênh · Biên độ {r.bounds[0]:.2f} … {r.bounds[1]:.2f} µV"
         )
+        if r.note:
+            st.write("Kênh EDF · " + r.note)
         for name, items in [
             ("Thiếu so với 19 kênh", r.missing),
             ("Kênh phẳng", r.flat),

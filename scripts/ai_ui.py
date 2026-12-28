@@ -1,6 +1,15 @@
 import random
 from importlib.util import find_spec
-from research import HBN, BASELINES, DERIV, VERSION, cohort, check_record, infer_group
+from research import (
+    HBN,
+    BASELINES,
+    DERIV,
+    VERSION,
+    cohort,
+    check_record,
+    check_filtered,
+    infer_group,
+)
 import numpy as np
 import pandas as pd
 import streamlit as st
@@ -18,7 +27,7 @@ from ai import (
     split_ok,
     infer,
 )
-from analysis_ui import sequence, fmt, seek, reset_config
+from analysis_ui import sequence, fmt, seek, reset_config, maps
 from records import metadata, read_set, Problem
 
 s = st.session_state
@@ -124,6 +133,8 @@ def group_controls(r, issues):
     reason = issues.get("Nhóm")
     try:
         check_record(r, "Derivatives")
+        if not r.uid:
+            check_filtered(r)
     except Problem as exc:
         reason = str(exc)
     if r.source == "Mô phỏng":
@@ -423,6 +434,8 @@ def classification(r, models, issues, data):
                         ],
                     ).round(5)
                 )
+        if "xai" in v:
+            xai_view(r, v["xai"], v["label"])
     if not prior and "rows" in v:
         rows = v["rows"]
         st.write(
@@ -458,6 +471,89 @@ def classification(r, models, issues, data):
         if event.selection.rows and event.selection.rows[0] < len(rows):
             t = 2 * event.selection.rows[0]
             st.button(f"Xem khung {t}–{t+4} s", on_click=jump, args=(t, v["config"]))
+
+
+def xai_view(r, xai, label):
+    """Where HyperBrainNet looked on this recording. Same method as figure 18 of the report."""
+    seeds = xai["saliency"]
+    classes = LABELS if seeds.shape[1] == 3 else ["AD"]
+    values = seeds.mean(0)
+    values = values / values.max(axis=1, keepdims=True)
+    st.subheader("Bản đồ XAI · HyperBrainNet")
+    st.caption(
+        "Gradient × Input trên ma trận kết nối 19 × 19 của nhánh I, trung bình 3 seed. "
+        "Mỗi bản đồ chia cho điện cực cao nhất. Bản đồ cho biết mô hình dựa vào điện cực nào, "
+        "không chỉ ra vùng não tổn thương."
+    )
+    # A single map would otherwise be stretched to the page width.
+    area = st if len(classes) > 1 else st.columns([1, 2])[0]
+    with area.container(key="xai"):
+        maps(r, values, [1] * len(classes), classes, "Tương đối")
+    rows = []
+    for j, name in enumerate(classes):
+        corr = np.corrcoef(seeds[:, j])[np.triu_indices(len(seeds), 1)].mean()
+        rows.append(
+            {
+                "Lớp": name + (" · dự đoán" if name == label else ""),
+                "5 điện cực cao nhất": ", ".join(
+                    r.names[i] for i in np.argsort(-values[j])[:5]
+                ),
+                "Tương quan giữa 3 seed": round(float(corr), 2),
+            }
+        )
+    st.dataframe(rows, hide_index=True)
+    st.caption(
+        "Tương quan gần 1 là ba seed cùng nhìn một nơi, giá trị thấp là bản đồ kém ổn định. "
+        "Trên ds004504, trung vị khoảng 0,6."
+        + (
+            " Bản đồ của ba lớp gần trùng nhau (khoảng 0,96) nên không dùng để phân biệt AD với FTD."
+            if len(classes) > 1
+            else ""
+        )
+    )
+    for col, (axis, weights) in zip(
+        st.columns(len(xai["attention"])), xai["attention"].items()
+    ):
+        col.plotly_chart(
+            attention_chart(axis, weights),
+            theme=None,
+            key="w_attention_" + axis,
+            config={"displaylogo": False},
+        )
+    st.caption(
+        "Attention của nhánh II, trung bình 5 seed. Đường đứt là mức chia đều giữa các nhóm đặc trưng."
+    )
+
+
+def attention_chart(axis, weights):
+    names = sorted(weights, key=weights.get)
+    fig = go.Figure(
+        go.Bar(
+            x=[weights[n] for n in names],
+            y=names,
+            orientation="h",
+            marker=dict(color="#0066CC", cornerradius=4),
+            width=0.55,
+            text=[f"{weights[n]:.1%}" for n in names],
+            textposition="outside",
+            textfont_color="#1D1D1F",
+            cliponaxis=False,
+            hovertemplate="%{y}<br>%{x:.1%}<extra></extra>",
+        )
+    )
+    fig.add_vline(
+        x=1 / len(names), line_dash="dash", line_color="#86868B", layer="below"
+    )
+    fig.update_layout(
+        title=dict(text="Attention · " + axis, x=0.03),
+        height=110 + 34 * len(names),
+        margin=dict(t=48, b=36, l=12, r=48),
+        paper_bgcolor="white",
+        plot_bgcolor="white",
+        xaxis=dict(rangemode="tozero", tickformat=".0%", gridcolor="#eeeeef"),
+        yaxis_automargin=True,
+    )
+    return fig
 
 
 def evaluate(data, issues, files, reset, preview=False):

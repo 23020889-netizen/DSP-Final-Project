@@ -103,6 +103,47 @@ def test_checkpoint_shapes_and_determinism():
                     )
 
 
+def test_explanations_follow_the_channel_order():
+    from src.features import extract_epoch_features
+
+    epochs = np.random.default_rng(10).normal(size=(24, 19, 1000)).astype("f4")
+    names = dsp.STD_CHANNELS
+    with threadpool_limits(limits=1):
+        feat = extract_subject_features(epochs, extract_epoch_features(epochs))
+        three = group.explain(feat, 0, names)
+        flipped = group.explain(feat, 0, names[::-1])
+        two = group.explain(feat, 0, names, binary=True)
+    assert three["saliency"].shape == (3, 3, 19) and two["saliency"].shape == (3, 1, 19)
+    np.testing.assert_allclose(three["saliency"].max(-1), 1, atol=1e-6)
+    np.testing.assert_array_equal(flipped["saliency"], three["saliency"][..., ::-1])
+    assert {k: len(v) for k, v in three["attention"].items()} == {
+        "Dem vs CN": 6,
+        "AD vs FTD": 5,
+    }
+    for weights in [*three["attention"].values(), *two["attention"].values()]:
+        assert sum(weights.values()) == pytest.approx(1, abs=1e-5)
+
+
+def test_raw_upload_labelled_as_derivatives_is_locked(cohort):
+    _, *protocol = cohort
+    raw = replace(simulate(), source="Derivatives", uid="")
+    with pytest.raises(Problem, match="giống EEG Raw"):
+        group.infer_group(raw, ["LR"], protocol)
+    filtered = replace(raw, x=dsp.apply_bandpass(dsp.apply_notch(raw.x)))
+    group.check_filtered(filtered)
+
+
+@pytest.mark.skipif(not datasets(), reason="Cần dữ liệu ds004504")
+def test_filter_check_separates_real_recordings():
+    for (uid, source), paths in list(datasets().items())[:12]:
+        r = read_set(paths[0], source, uid)
+        if source == "Derivatives":
+            group.check_filtered(r)
+        else:
+            with pytest.raises(Problem):
+                group.check_filtered(r)
+
+
 @pytest.mark.skipif(
     ("sub-010", "Derivatives") not in datasets(), reason="Cần Derivatives sub-010"
 )

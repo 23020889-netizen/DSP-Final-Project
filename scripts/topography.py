@@ -5,7 +5,7 @@ from spectral import BANDS
 from matplotlib.figure import Figure
 
 
-def render(r, values, limits=None, labels=None):
+def render(r, values, limits=None, labels=None, unit=None):
     if np.shape(values) != (len(labels or BANDS + ["Theta/Alpha"]), len(r.names)):
         raise Problem("Sai số kênh hoặc băng tần Topomap.")
     import mne
@@ -38,7 +38,7 @@ def render(r, values, limits=None, labels=None):
         except (ValueError, RuntimeError):
             raise Problem("Không nội suy được các vị trí điện cực.")
         bar = fig.colorbar(im, ax=ax, shrink=0.7)
-        bar.ax.set_title("µV²" if "/" not in name else "Tỷ số")
+        bar.ax.set_title(unit or ("µV²" if "/" not in name else "Tỷ số"))
     buf = io.BytesIO()
     fig.savefig(buf, format="png", dpi=105)
     encoded = base64.b64encode(buf.getvalue()).decode()
