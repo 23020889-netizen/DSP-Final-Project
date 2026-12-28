@@ -44,6 +44,7 @@ def test_archive_launchers(tmp_path):
 def test_pins_for_each_platform():
     lock = (PROJECT_DIR / "requirements.lock").read_text(encoding="utf-8")
     assert launch.requirements(False) == lock and "+cpu" in lock
+    assert launch.TORCH_CPU in lock
     pypi = launch.requirements(True).splitlines()
     assert "torch==2.10.0" in pypi and not any(v.startswith("--") for v in pypi)
     assert len(pypi) == len(lock.splitlines()) - 1

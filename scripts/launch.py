@@ -16,12 +16,14 @@ import subprocess
 import sys
 import threading
 import time
+from urllib.error import HTTPError
 from urllib.request import urlopen
 import venv
 import webbrowser
 
 ROOT = Path(__file__).resolve().parents[1]
 ENV = ROOT / ".venv-app"
+TORCH_CPU = "https://download.pytorch.org/whl/cpu/torch/"
 
 
 def requirements(pypi_torch):
@@ -37,6 +39,19 @@ def requirements(pypi_torch):
     return text
 
 
+def check_torch_host():
+    """Fail at once: pip would retry this page for every single package first."""
+    try:
+        urlopen(TORCH_CPU, timeout=15).close()
+    except HTTPError:
+        pass  # the host answers, so let pip decide
+    except OSError as e:
+        raise SystemExit(
+            "Không kết nối được download.pytorch.org. Kiểm tra mạng, hoặc chạy lại với --pypi-torch "
+            "để lấy PyTorch từ PyPI (tải thêm vài GB)."
+        ) from e
+
+
 def install(text):
     python = ENV / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
     stamp = ENV / "installed.sha256"
@@ -46,6 +61,8 @@ def install(text):
     print(
         "Đang cài thư viện vào .venv-app. Lần đầu cần Internet và vài phút.", flush=True
     )
+    if TORCH_CPU in text:
+        check_torch_host()
     if not python.is_file():
         venv.create(ENV, with_pip=True)
     pins = ENV / "requirements.txt"
