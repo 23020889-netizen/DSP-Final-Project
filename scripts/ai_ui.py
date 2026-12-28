@@ -28,6 +28,7 @@ from ai import (
     infer,
 )
 from analysis_ui import sequence, fmt, seek, reset_config, maps
+from plots import CHART
 from records import metadata, read_set, Problem
 
 s = st.session_state
@@ -518,7 +519,7 @@ def xai_view(r, xai, label):
             attention_chart(axis, weights),
             theme=None,
             key="w_attention_" + axis,
-            config={"displaylogo": False},
+            config=CHART,
         )
     st.caption(
         "Attention của nhánh II, trung bình 5 seed. Đường đứt là mức chia đều giữa các nhóm đặc trưng."
@@ -557,14 +558,17 @@ def attention_chart(axis, weights):
 
 
 def evaluate(data, issues, files, reset, preview=False):
-    if not preview:
-        for problem in issues:
-            if problem in ("Nhóm", "OOF"):
-                st.warning(issues[problem])
-        from audit_ui import audit_view
+    if preview:
+        return out_of_sample(data, issues, files, reset, preview)
+    from audit_ui import audit_view
 
-        if audit_view():
-            return
+    for problem in issues:
+        if problem in ("Nhóm", "OOF"):
+            st.warning(issues[problem])
+    audit_view(lambda: out_of_sample(data, issues, files, reset))
+
+
+def out_of_sample(data, issues, files, reset, preview=False):
     if data.empty:
         st.info(
             issues.get(
@@ -644,7 +648,7 @@ def evaluate(data, issues, files, reset, preview=False):
         xaxis_automargin=True,
         yaxis_automargin=True,
     )
-    left.plotly_chart(fig, theme=None, config={"displaylogo": False})
+    left.plotly_chart(fig, theme=None, config=CHART)
     if np.isfinite(score["AUC OvR"]):
         from sklearn.metrics import roc_curve
 
@@ -669,7 +673,7 @@ def evaluate(data, issues, files, reset, preview=False):
             yaxis_gridcolor="#eee",
             title_x=0.03,
         )
-        right.plotly_chart(roc, theme=None, config={"displaylogo": False})
+        right.plotly_chart(roc, theme=None, config=CHART)
     st.subheader(prefix + "Chỉ số từng lớp")
     st.dataframe(report, hide_index=True)
     st.subheader(prefix + "So sánh model")
@@ -810,7 +814,7 @@ def timeline_chart(rows, key, title):
         on_select="rerun",
         selection_mode="points",
         key=key,
-        config={"displaylogo": False},
+        config=CHART,
     )
 
 

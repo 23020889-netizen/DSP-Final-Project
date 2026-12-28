@@ -6,6 +6,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
+from plots import CHART, slot
 from records import Problem
 from research import verified
 
@@ -79,7 +80,7 @@ def plot_scores(frame, name):
             automargin=True,
         ),
     )
-    st.plotly_chart(fig, theme=None, config={"displaylogo": False})
+    st.plotly_chart(fig, theme=None, config=CHART)
 
 
 def paired():
@@ -152,9 +153,9 @@ def binary():
     st.caption("Nguồn · results/model_comparison_binary.csv")
 
 
-def audit_view():
+def audit_view(out_of_sample):
     pages = {
-        "Ngoài mẫu": None,
+        "Ngoài mẫu": out_of_sample,
         "Thí nghiệm DSP": paired,
         "5×5 CV và LOSO": protocols,
         "Nhị phân": binary,
@@ -162,14 +163,16 @@ def audit_view():
     selected = st.radio(
         "Kết quả nghiên cứu", list(pages), horizontal=True, label_visibility="collapsed"
     )
-    if pages[selected] is None:
-        return False
+    view = slot(list(pages).index(selected), len(pages))
+    if pages[selected] is out_of_sample:
+        with view:
+            return out_of_sample()
     try:
-        pages[selected]()
+        with view:
+            pages[selected]()
     except (OSError, ValueError, TypeError, KeyError) as exc:
         st.warning(
             str(exc)
             if isinstance(exc, Problem)
             else "Không thể đọc bảng kết quả. Kiểm tra tệp trong results/."
         )
-    return True

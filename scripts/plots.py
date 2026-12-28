@@ -4,6 +4,31 @@ import plotly.graph_objects as go
 
 TEAL = "#00776F"
 BLUE = "#0066CC"
+# Keep "save image" and "reset axes". Dragging still zooms, a double click zooms back out.
+CHART = {
+    "displaylogo": False,
+    "scrollZoom": False,
+    "modeBarButtonsToRemove": [
+        "zoom2d",
+        "pan2d",
+        "select2d",
+        "lasso2d",
+        "zoomIn2d",
+        "zoomOut2d",
+        "autoScale2d",
+    ],
+}
+
+
+def slot(active, count):
+    """
+    Give each of `count` views its own place, blank all but the active one, and return that one.
+
+    Streamlit keeps old elements until the whole script has run, so a slow view would otherwise show
+    the previous one underneath. Clearing and refilling a single place does not work, because
+    Streamlit merges both messages before they reach the browser.
+    """
+    return [st.container() if i == active else st.empty() for i in range(count)][active]
 
 
 def plot(fig, x, y, height=300, key=None):
@@ -22,11 +47,7 @@ def plot(fig, x, y, height=300, key=None):
         fig,
         theme=None,
         key=key,
-        config={
-            "displaylogo": False,
-            "scrollZoom": False,
-            "modeBarButtonsToRemove": ["lasso2d", "select2d"],
-        },
+        config=CHART,
     )
 
 

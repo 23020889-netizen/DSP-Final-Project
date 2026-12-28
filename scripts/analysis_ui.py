@@ -19,7 +19,8 @@ def current(r):
 
 
 def result(r, c):
-    return cached_process(s.cache, r, c)
+    with st.spinner("Đang xử lý tín hiệu…"):
+        return cached_process(s.cache, r, c)
 
 
 def fmt(x):
@@ -121,8 +122,7 @@ def configure(r, c):
             onset,
         )
         try:
-            with st.spinner("Đang xử lý toàn bộ bản ghi…"):
-                result(r, new)
+            result(r, new)
         except Problem as e:
             st.error("Chưa áp dụng. " + str(e))
             return
@@ -139,8 +139,11 @@ def reset_config(new):
 
 def dsp_page(r):
     c = current(r)
-    a, b, d, e, group = st.columns([1.5, 0.9, 1, 1.2, 1.25])
-    with group.popover("DSP nhóm", icon=":material/science:"):
+    actions = st.container(horizontal=True, vertical_alignment="center")
+    with actions:
+        if not isinstance(c, (TeamConfig, GroupDSP)):
+            configure(r, c)
+    with actions.popover("DSP nhóm", icon=":material/science:"):
         try:
             check_record(r, r.source)
         except Problem as exc:
@@ -164,23 +167,18 @@ def dsp_page(r):
                 "Dùng cấu hình AI" if derivative else "Áp dụng DSP nhóm", type="primary"
             ):
                 new = GroupDSP(r.source, ica)
-                with st.spinner("Đang xử lý bản ghi…"):
-                    result(r, new)
+                result(r, new)
                 reset_config(new)
                 st.rerun()
-    with a:
-        if not isinstance(c, (TeamConfig, GroupDSP)):
-            configure(r, c)
-        else:
-            st.caption("DSP nhóm · Đặt lại để thử bộ lọc.")
-    b.button("Đặt lại", on_click=reset_config, args=(None,))
-    d.button(
-        "Xóa nhiễu",
-        disabled=isinstance(c, (TeamConfig, GroupDSP)),
-        on_click=reset_config,
-        args=(replace(c, noise="Không"),),
-    )
-    e.button("So sánh A/B", on_click=lambda: s.update(page=4))
+    # Offer each action only while it has something to undo.
+    if getattr(c, "noise", "Không") != "Không":
+        actions.button(
+            "Xóa nhiễu", on_click=reset_config, args=(replace(c, noise="Không"),)
+        )
+    if s.applied:
+        actions.button("Đặt lại", on_click=reset_config, args=(None,))
+    if isinstance(c, (TeamConfig, GroupDSP)):
+        st.caption("Đang dùng DSP nhóm · Đặt lại để thử bộ lọc.")
     st.caption("Đã áp dụng · " + sequence(c))
     z, y, fs, sos = result(r, c)
     if isinstance(c, GroupDSP):
@@ -520,7 +518,8 @@ def compare(r, files):
         )
         if not s.other or s.get("comparison_file") != path:
             s.other = None
-            s.other = read_set(path, *choice[::-1])
+            with st.spinner("Đang đọc bản ghi B…"):
+                s.other = read_set(path, *choice[::-1])
             s.comparison_file = path
     pair = [r, s.other]
     common = [n for n in r.names if n in s.other.names]
