@@ -9,6 +9,7 @@ import random
 import streamlit as st
 from records import datasets, simulate, upload, read_set, montage, Problem
 from plots import slot, wave
+from preload import preload
 
 st.set_page_config(page_title="NeuroScope · EEG", layout="wide")
 
@@ -69,6 +70,7 @@ files = s.files
 from ai_ui import resources, blind_button, classification, evaluate
 
 models, issues, data = resources()
+preload()
 with st.sidebar:
     st.html(
         """<div class="brand"><span class="mark"><i></i><i></i><i></i><i></i><i></i></span>NeuroScope</div>"""

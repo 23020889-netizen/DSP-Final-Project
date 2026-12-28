@@ -308,7 +308,13 @@ def infer_group(r, selected, protocol, binary=False):
         "Model không có checkpoint cho fold này.",
     )
     start = perf_counter()
-    epochs, features, keep = inputs(r, counts.get(r.uid))
+    expected = counts.get(r.uid)
+    reused, epochs = hasattr(r, "_features"), None
+    if not reused:
+        # Features depend on the read-only EEG alone, so they stay with the record (about 1 MB).
+        epochs, features, keep = inputs(r, expected)
+        r._features = features, keep
+    features, keep = r._features
     preparation = perf_counter() - start
     outputs, errors = {}, []
     bundle = None
@@ -323,13 +329,18 @@ def infer_group(r, selected, protocol, binary=False):
                 kept=int(keep.sum()),
                 total=len(keep),
                 preparation=preparation,
+                reused=reused,
             )
             if name == HBN:
                 import torch  # Load OpenMP before entering threadpool_limits.
 
-                require(len(epochs) >= 6, "Cần ít nhất 6 epoch cho HyperBrainNet.")
+                require(len(features) >= 6, "Cần ít nhất 6 epoch cho HyperBrainNet.")
+                if not hasattr(r, "_subject") and epochs is None:
+                    epochs = inputs(r, expected)[0]
                 with threadpool_limits(limits=1):
-                    feat = extract_subject_features(epochs, features)
+                    if not hasattr(r, "_subject"):
+                        r._subject = extract_subject_features(epochs, features)
+                    feat = r._subject
                     scores, entry["pillars"] = hyperbrainnet(
                         feat, fold, binary, return_pillars=True
                     )

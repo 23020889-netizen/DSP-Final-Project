@@ -6,8 +6,10 @@ from dsp import *
 from research import GroupDSP, windows, check_record
 from spectral import shared_limits, measurements, analyze_frame
 from plots import wave, plot, go, TEAL, BLUE
+from preload import preload
 
 s = st.session_state
+COLUMNS = 700  # of the STFT chart, which is about 1000 pixels wide
 
 
 def current(r):
@@ -279,11 +281,19 @@ def heat(data, t, key, limits=None, offset=0, end=None):
     f, ts, v = data
     m = f <= 55
     lo, hi = limits or (-35, 25)
+    v = v[m]
+    k = -(-v.shape[1] // COLUMNS)
+    if k > 1:
+        # More columns than the chart can show. Average the power, as Welch does.
+        edges = np.arange(0, v.shape[1], k)
+        n = np.diff(np.r_[edges, v.shape[1]])
+        v = db(np.add.reduceat(10 ** (v / 10), edges, axis=1) / n)
+        ts = np.add.reduceat(ts, edges) / n
     fig = go.Figure(
         go.Heatmap(
             x=ts + offset,
             y=f[m],
-            z=v[m],
+            z=v.astype(np.float32),
             colorscale="Viridis",
             zmin=lo,
             zmax=hi,
@@ -305,10 +315,12 @@ def heat(data, t, key, limits=None, offset=0, end=None):
     plot(fig, "Thời gian (s)", "Hz", 300, key)
     st.caption(
         "STFT · dB re 1 µV²/Hz · Delta / Theta / Alpha / Beta / Gamma · mốc 0,5 / 4 / 8 / 13 / 30 / 45 Hz"
+        + (f" · mỗi cột là công suất trung bình của {k} cửa sổ" if k > 1 else "")
     )
 
 
 def maps(r, values, limits=None, labels=None, unit=None):
+    preload().ready("maps")
     from topography import render
 
     key = (

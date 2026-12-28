@@ -29,6 +29,7 @@ from ai import (
 )
 from analysis_ui import sequence, fmt, seek, reset_config, maps
 from plots import CHART
+from preload import preload
 from records import metadata, read_set, Problem
 
 s = st.session_state
@@ -206,6 +207,7 @@ def group_controls(r, issues):
         s.results, s.errors, s.revealed = {}, [], False
         with st.spinner("Đang trích đặc trưng và chạy trên CPU…"):
             try:
+                preload().ready("ai")
                 s.results, s.errors = infer_group(r, selected, protocol, binary)
             except Exception as exc:
                 s.errors = [
@@ -288,6 +290,7 @@ def manifest_controls(r, models, issues):
         for name in selected:
             with st.spinner("Đang chạy " + name):
                 try:
+                    preload().ready("ai")
                     s.results[name] = infer(chosen[name], r)
                 except Exception as ex:
                     s.errors.append(
@@ -371,8 +374,13 @@ def classification(r, models, issues, data):
         )
     elif "kept" in next(iter(results.values())):
         first = next(iter(results.values()))
+        prepared = (
+            "Dùng lại đặc trưng đã trích"
+            if first.get("reused")
+            else f"Chuẩn bị chung {first['preparation']:.2f} s"
+        )
         st.caption(
-            f"{first['kept']} / {first['total']} epoch hợp lệ · Chuẩn bị chung {first['preparation']:.2f} s · Thời gian từng model tính riêng."
+            f"{first['kept']} / {first['total']} epoch hợp lệ · {prepared} · Thời gian từng model tính riêng."
         )
     labels = [v["label"] for v in results.values() if v["label"]]
     if labels:
