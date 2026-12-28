@@ -91,8 +91,6 @@ with st.sidebar:
             st.rerun()
     else:
         blind_button(files, reset, models, data)
-    st.caption("Nghiên cứu EEG  ·  DSP + AI")
-    st.caption("Chỉ dùng cho nghiên cứu. Không dùng để chẩn đoán.")
 
 
 def load(fn):

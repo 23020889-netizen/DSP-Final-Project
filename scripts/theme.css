@@ -1,6 +1,7 @@
 :root{--ink:#1d1d1f;--muted:#606066;--blue:#0066cc;--line:#e1e2e6}
 body,.stApp,.stMarkdown,p,h1,h2,h3,button,input{font-family:system-ui,"Segoe UI",sans-serif!important}
-.stMainBlockContainer{padding:3.4rem 3.5% 4rem;max-width:1550px}
+.stMainBlockContainer{padding:2.6rem 2.5% 4rem;max-width:100%!important}
+[data-testid=stExpandSidebarButton],[data-testid=collapsedControl]{position:fixed!important;left:12px!important;top:12px!important;z-index:999!important}
 h1{font-size:36px!important;letter-spacing:-1.25px;padding:0!important;line-height:1.2!important}
 h2,h3{font-size:21px!important;letter-spacing:-.5px;padding-block:4px!important}
 .stCaptionContainer,.stCaptionContainer p{color:var(--muted);font-size:14px}
@@ -8,7 +9,8 @@ h2,h3{font-size:21px!important;letter-spacing:-.5px;padding-block:4px!important}
 .stMain .stButton button,.stMain .stPopover button{font-weight:500}
 [data-testid=stSidebar]{min-width:210px;max-width:218px;border-right:1px solid var(--line)}
 [data-testid=stSidebarUserContent]{padding:0!important;margin-inline:-16px}
-[data-testid=stSidebar] .stButton button{justify-content:flex-start;border:none;padding:10px 12px}
+[data-testid=stSidebar] .stButton button{justify-content:flex-start!important;text-align:left!important;width:100%!important;border:none;padding:10px 14px!important;gap:10px}
+[data-testid=stSidebar] .stButton button>div{justify-content:flex-start!important;width:100%!important}
 [data-testid=stSidebar] .stButton p{font-size:15px}
 [data-testid=stSidebar] button[kind=secondary]{background:white}
 [data-testid=stSidebar] button[kind=secondary]:hover{background:#f5f5f7}
