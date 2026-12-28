@@ -26,6 +26,7 @@ Thumbs.db
 
 # Môi trường, ảnh kiểm thử và gói demo cục bộ của NeuroScope
 /.venv/
+/.venv-app/
 /.pytest_cache/
 /evidence/
 /NeuroScope-demo.zip

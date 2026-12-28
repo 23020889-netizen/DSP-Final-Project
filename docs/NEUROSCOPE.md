@@ -11,6 +11,34 @@ HyperBrainNet dùng đầy đủ các seed của nhóm từ `149aacf`. Xem đi�
 - **Tích hợp** theo [INTEGRATION.md](INTEGRATION.md) và [bảng kiểm chứng backend](BACKEND_VALIDATION.md). Các module spectral.py và topography.py xử lý số liệu độc lập với Streamlit. research.py nối pipeline nhóm. bridge.py dành cho manifest bổ sung.
 - **Kiểm thử** xem [báo cáo mới](TEST_REPORT.md) và [ảnh trước/sau](../evidence/review/). Xem [ảnh tích hợp](../evidence/group/) và [test trên EEG thật](../tests/test_research.py).
 
+## Chạy nhanh
+
+Cần [Python 3.13](https://www.python.org/downloads/) (tối thiểu 3.12) và Internet cho lần đầu. Từ gốc repo hoặc thư mục giải nén gói demo:
+
+| Hệ điều hành | Cách mở |
+|---|---|
+| Windows | Bấm đúp `NeuroScope.bat` |
+| Linux, macOS, WSL | `bash neuroscope.sh` |
+
+Lần đầu, chương trình cài thư viện theo `requirements.lock` vào `.venv-app` rồi mở trình duyệt. Các lần sau mở ngay, không cần mạng. Nếu cổng 8501 bận, chương trình chọn cổng trống kế tiếp và in địa chỉ. Khi mạng trên Linux chặn download.pytorch.org, thêm `--pypi-torch` (tải thêm vài GB CUDA). Trên Windows và macOS (chip Apple), PyTorch CPU luôn lấy từ PyPI.
+
+### Docker
+
+```bash
+docker compose up --build
+```
+
+Mở [localhost:8501](http://localhost:8501). Container chỉ mở cổng cho máy đang chạy và đọc `Data/` ở chế độ chỉ đọc. Image không chứa EEG.
+
+### Tạo gói demo
+
+```bash
+python scripts/package.py            # dist/NeuroScope-demo.zip, khoảng 66 MB
+python scripts/package.py --sample   # kèm EEG công khai sub-010, khoảng 147 MB
+```
+
+Gói gồm mã app, checkpoint và kết quả đã đối chiếu SHA-256, không kèm Python hay thư viện. Lệnh dừng nếu checkpoint hoặc bảng kết quả khác `scripts/research.sha256`. Với `--sample`, cần có sub-010 trong `Data/` (xem [cách tải](#tích-hợp-ai)).
+
 ## Chạy từ WSL
 
 Môi trường riêng `.venv` đã được tạo tại gốc repo. Mở terminal tại thư mục gốc của repo rồi khởi động để Streamlit đọc theme và chỉ lắng nghe loopback.
@@ -42,11 +70,21 @@ Ví dụ, đặt `export DSP_DATA_DIR="/mnt/d/EEG Data/ds004504"` trước khi c
 | Raw | `sub-001/eeg/sub-001_task-eyesclosed_eeg.set` bên dưới thư mục dữ liệu |
 | Derivatives | `derivatives/sub-001/eeg/sub-001_task-eyesclosed_eeg.set`, cũng tìm đệ quy dưới derivatives |
 | Người tham gia | `participants.tsv` với participant_id, Group và MMSE tùy chọn. Chỉ dùng A/F/C khi `participants.json` có Group.Levels mô tả Alzheimer, frontotemporal và control hoặc Healthy Group tương ứng |
-| Upload | Chọn đồng thời một .set và .fdt nếu có. Tham chiếu phải là tên tệp cùng thư mục. Thư mục tạm tự dọn sau mỗi lần đọc |
+| Upload .set | Chọn đồng thời một .set và .fdt nếu có. Tham chiếu phải là tên tệp cùng thư mục. Thư mục tạm tự dọn sau mỗi lần đọc |
+| Upload .edf | Một tệp EDF hoặc EDF+ liên tục, đơn vị µV, mV hoặc V. Nhãn như `EEG Fp1-REF` được đưa về tên 10–20, T7/T8/P7/P8 đổi thành T3/T4/T5/T6. Kênh không phải EEG và chuyển đạo lưỡng cực bị bỏ qua. Mọi thay đổi ghi ở **Chất lượng bản ghi**. Không nhận EDF+D hay BDF |
+| Điều kiện để chạy AI | Derivatives, 500 Hz, đủ 19 kênh. Tệp tải lên còn nhiều năng lượng trên 45 Hz bị khóa vì giống Raw, dù được chọn là Derivatives |
 | Đơn vị | EEG liên tục EEGLAB MAT v5, kênh × mẫu, µV. .fdt little-endian float32, mẫu × kênh. Không nhận MAT v7.3, dữ liệu đã chia trial hay đơn vị khác |
 | Montage | Tên điện cực phải khớp chính xác bộ 10–20 colin27_1020 của MNE. Đây là vị trí chuẩn theo tên, không phải tọa độ đo riêng. Không tự đổi tên hoặc suy nhãn từ ID |
 
 Dùng **Chọn bản ghi** trên Tổng quan để nạp. Với dữ liệu nhiều phiên, chọn đúng tệp. Blind Demo chỉ lấy người có một bản ghi thuộc nguồn tương ứng. Nên kiểm tra file và nhãn đã ghép đúng trước buổi demo. Mỗi phiên giữ riêng tín hiệu và tối đa hai kết quả DSP. Bản ghi mới có khóa riêng dù trùng tên. Không tải toàn bộ dataset.
+
+## Bản đồ XAI
+
+Sau **Chạy phân loại**, chọn HyperBrainNet ở **Xem chi tiết**. App dùng cùng phương pháp với hình 18 của báo cáo.
+
+- **Topomap** là Gradient × Input trên ma trận kết nối 19 × 19 của nhánh I, trung bình 3 seed, mỗi bản đồ chia cho điện cực cao nhất. Hình 18 chỉ dùng seed đầu và lấy trung bình theo người, nên bản đồ của một người có thể khác.
+- **Attention** của nhánh II cho biết trọng số từng nhóm đặc trưng, trung bình 5 seed.
+- **Giới hạn.** Trên 88 người, tương quan giữa các seed có trung vị khoảng 0,6 và bản đồ của ba lớp gần trùng nhau (khoảng 0,96). Bản đồ mô tả mô hình, không chỉ ra vùng tổn thương và không dùng để phân biệt AD với FTD.
 
 ## Tích hợp AI
 

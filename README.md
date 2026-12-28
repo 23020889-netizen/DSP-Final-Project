@@ -83,7 +83,8 @@ Cài đặt môi trường, kiểm thử và tái lập toàn bộ kết quả:
 pip install -r requirements.txt
 
 # 1. Kiểm thử tự động khả năng tái lập (không cần tải bộ dữ liệu)
-python -m pytest tests -q
+#    Các test còn lại thuộc NeuroScope, chạy trong môi trường requirements.lock (Python 3.12+)
+python -m pytest tests/test_reproducibility.py -q
 
 # 2. Chạy tuần tự 4 Notebook (Notebook 04 tự dựng cache từ Data/derivatives/)
 #    EEG_Data_Analysis.ipynb -> 02_DSP_Preprocessing.ipynb -> 03_Signal_Visualization_Topomap.ipynb -> 04_ML_DL_and_Statistics.ipynb
@@ -97,11 +98,13 @@ python -m src.dsp_raw_audit --jobs 6 --device cuda
 
 ---
 
-Bốn notebook nằm trong [notebooks/](notebooks/). Khởi động Jupyter từ gốc dự án với `export DSP_PROJECT_DIR="$PWD"` trong Bash hoặc `$env:DSP_PROJECT_DIR = $PWD.Path` trong PowerShell. Biến này giúp kernel tìm `src/` và `Data/` khi mở notebook trong thư mục con.
+Bốn notebook nằm trong [notebooks/](notebooks/) và tự tìm `src/`, `Data/` ở gốc dự án. Nếu chạy từ thư mục khác, đặt biến môi trường `DSP_PROJECT_DIR` trỏ tới gốc dự án.
 
 ## 4. NeuroScope · Ứng dụng trình diễn EEG
 
 [Hướng dẫn cài đặt và chạy NeuroScope](docs/NEUROSCOPE.md) · [Kịch bản demo](docs/DEMO.md) · [Hợp đồng tích hợp DSP và AI](docs/INTEGRATION.md).
+
+**Chạy nhanh:** bấm đúp `NeuroScope.bat` trên Windows, `bash neuroscope.sh` trên Linux/macOS/WSL, hoặc `docker compose up --build`. Tạo gói ZIP để mang đi demo bằng `python scripts/package.py`. App nhận tệp `.set` và `.edf`, và hiển thị bản đồ XAI của HyperBrainNet sau khi phân loại.
 
 Từ thư mục gốc, sau khi kích hoạt môi trường NeuroScope, chạy `python -m streamlit run scripts/app.py` và mở [localhost:8501](http://localhost:8501). NeuroScope đọc DSP, checkpoint và bảng dự đoán của nhóm. Trang **Đánh giá** mở được ngay với kết quả đã lưu của 88 người. Để chạy suy luận trên CPU, dùng môi trường trong `requirements.lock` và chọn **Derivatives** của ds004504. Với mẫu `sub-010` đã đặt trong `Data/`, bấm **Mở EEG thật** → **Phân loại AI** → **Chạy phân loại**.
 

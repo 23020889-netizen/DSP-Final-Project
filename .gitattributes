@@ -1,0 +1,3 @@
+# Windows cmd cần CRLF, bash cần LF.
+*.bat text eol=crlf
+*.sh text eol=lf
