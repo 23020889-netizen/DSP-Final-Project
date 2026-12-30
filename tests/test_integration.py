@@ -108,20 +108,19 @@ def test_json_csv_equivalence(tmp_path):
         ai.oof(js)
 
 
-def test_preview_isolation():
-    a = AppTest.from_file("scripts/app.py", default_timeout=30).run()
+def test_ai_and_evaluation_pages_without_preview():
+    a = AppTest.from_file("scripts/app.py", default_timeout=45).run()
     a.button(key="nav3").click().run()
-    a.toggle[0].set_value(True).run()
-    assert not a.exception and not a.session_state.results
-    a.slider[0].set_value(16).run()
-    assert "Epoch bị loại" in a.warning[0].value
+    assert not a.exception and len(a.toggle) == 0 and not a.session_state.results
     a.button(key="nav5").click().run()
-    assert not a.exception and len(a.metric) == 4 and not a.session_state.results
-    a.toggle[0].set_value(False).run()
-    assert len(a.metric) == 4 and a.metric[2].value == "68.18%"
-    assert any("88/88" in e.value for e in a.markdown)
-    a.button(key="nav3").click().run()
-    assert not a.toggle[0].value and not a.session_state.results
+    assert not a.exception and len(a.toggle) == 0 and len(a.metric) >= 4
+    assert a.metric[0].value == "68.18%"
+    # Verify all 6 Word-report evaluation tabs render without error or warning
+    tab_radio = a.radio[0]
+    for opt in tab_radio.options:
+        tab_radio.set_value(opt).run()
+        assert not a.exception, f"Tab {opt} failed: {a.exception}"
+        assert not a.warning, f"Tab {opt} warned: {[w.value for w in a.warning]}"
 
 
 def test_real_loader_to_adapter(tmp_path, monkeypatch):

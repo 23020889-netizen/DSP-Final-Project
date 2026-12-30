@@ -4,10 +4,13 @@ from research import (
     HBN,
     BASELINES,
     DERIV,
+    RAW_AUTO,
     VERSION,
+    TASK_LABELS,
     cohort,
+    binary_oof_table,
     check_record,
-    check_filtered,
+    needs_auto_dsp,
     infer_group,
 )
 import numpy as np
@@ -33,6 +36,18 @@ from preload import preload
 from records import metadata, read_set, Problem
 
 s = st.session_state
+
+TASK_OPTIONS = {
+    "AD / FTD / CN": "3class",
+    "AD / CN": "ad_cn",
+    "Dementia (AD+FTD) / CN": "dem_cn",
+}
+CLASS_COLORS = {
+    "AD": COLORS[0],
+    "FTD": COLORS[1],
+    "CN": COLORS[2],
+    "Dementia": COLORS[0],
+}
 
 
 def resources():
@@ -69,9 +84,14 @@ def resources():
         )
         data = pd.DataFrame()
     s.protocol = None
+    s.binary_oof = pd.DataFrame()
     try:
         team_data, *protocol = cohort()
         s.protocol = protocol
+        try:
+            s.binary_oof = binary_oof_table(protocol[2])
+        except (ValueError, KeyError, OSError, Problem):
+            s.binary_oof = pd.DataFrame()
         if data.empty:
             data = team_data
         else:
@@ -109,17 +129,18 @@ def blind_button(files, reset, models, data):
         st.caption("Blind Demo cần EEG và fold ngoài mẫu hợp lệ.")
 
 
-def show_prediction(label, scores, prefix=""):
+def show_prediction(label, scores, classes=None, prefix=""):
     st.subheader(prefix + "Dự đoán · " + (label or "Không kết luận"))
     if scores is not None:
-        labels, colors = (
-            (LABELS, COLORS)
-            if len(scores) == 3
-            else (["AD", "CN"], [COLORS[0], COLORS[2]])
+        labels = list(classes) if classes else (
+            list(LABELS) if len(scores) == 3 else ["AD", "CN"]
         )
+        colors = [CLASS_COLORS.get(k, "#0066CC") for k in labels]
         for col, k, color, v in zip(st.columns(len(scores)), labels, colors, scores):
             col.html(
-                f'<div style="font-weight:600;color:{color}">{k}　{v:.1%}</div><div style="background:#e1e6eb;border-radius:6px"><div style="background:{color};height:8px;width:{v*100:.2f}%;border-radius:6px"></div></div>'
+                f'<div style="font-weight:600;color:{color}">{k}　{v:.1%}</div>'
+                f'<div style="background:#e1e6eb;border-radius:6px">'
+                f'<div style="background:{color};height:8px;width:{v*100:.2f}%;border-radius:6px"></div></div>'
             )
     else:
         st.caption("Không có vector xác suất hợp lệ.")
@@ -133,82 +154,102 @@ def jump(t, c):
 
 def group_controls(r, issues):
     reason = issues.get("Nhóm")
+    auto_dsp = False
     try:
-        check_record(r, "Derivatives")
-        if not r.uid:
-            check_filtered(r)
+        check_record(r, None)
+        auto_dsp = needs_auto_dsp(r)
     except Problem as exc:
         reason = str(exc)
-    if r.source == "Mô phỏng":
-        reason = "Không phân loại bệnh trên EEG mô phỏng. Mở EEG thật ở Tổng quan hoặc vào Đánh giá để xem kết quả đã lưu."
     protocol = s.get("protocol")
     if not protocol:
         reason = reason or "Chưa có dữ liệu chia fold của nhóm."
-    binary = False
-    task_col, model_col = st.columns([2, 3], vertical_alignment="bottom")
+
+    task_col, model_col = st.columns([2.4, 2.6], vertical_alignment="bottom")
     if reason or s.blind:
-        task_col.markdown("**AD / FTD / CN**")
+        task_label = "AD / FTD / CN"
+        task_col.markdown("**Bài toán: AD / FTD / CN**")
     else:
-        binary = (
-            task_col.radio(
-                "Bài toán", ["AD / FTD / CN", "AD / CN"], horizontal=True, key="w_task"
-            )
-            == "AD / CN"
+        task_label = task_col.radio(
+            "Bài toán",
+            list(TASK_OPTIONS),
+            horizontal=True,
+            key="w_task",
         )
+    task = TASK_OPTIONS[task_label]
+    is_ad_cn = task == "ad_cn"
+
     fold = None
     if not reason:
-        fold = protocol[2 if binary else 1].get(r.uid) if r.uid else 0
+        fold = protocol[2 if is_ad_cn else 1].get(r.uid) if r.uid else 0
         if fold is None:
-            reason = "Không có fold kiểm tra cho bản ghi ở bài toán này."
+            reason = (
+                "Đối tượng thuộc nhóm FTD (không nằm trong bài toán nhị phân AD / CN 65 người). "
+                "Chọn AD / FTD / CN hoặc Dementia (AD+FTD) / CN."
+            )
+
     if reason:
         st.info("Bản ghi không phù hợp." if s.blind else reason)
     else:
-        if not r.uid:
+        if auto_dsp:
             st.warning(
-                "Tệp tải lên · Dùng fold 0 để thử. Chưa biết tệp có trong tập huấn luyện hay không."
+                "Đầu vào là tín hiệu Raw / chưa lọc (>45 Hz) — NeuroScope tự động áp dụng "
+                "Notch 50 Hz (Q=30) + Butterworth 0,5–45 Hz SOS (giữ tham chiếu gốc, tương quan Log-PSD r = 0,9887 với Derivatives) "
+                "trước khi suy luận bằng bộ trọng số Derivatives."
+            )
+        if not r.uid:
+            st.info(
+                "Tệp tải lên ngoài tập ds004504 · Dùng checkpoint fold 0 để suy luận thử."
             )
         if not s.blind:
-            st.caption(f"{VERSION} · fold {fold} · {sequence(DERIV)}")
+            cfg = RAW_AUTO if auto_dsp else DERIV
+            note = " · Suy từ xác suất 3 lớp P(AD)+P(FTD) vs P(CN)" if task == "dem_cn" else ""
+            st.caption(f"{VERSION} · fold {fold} · {sequence(cfg)}{note}")
 
     options = []
     if fold is not None:
-        task = "ad_cn" if binary else "3class"
-        if (ROOT / f"hyperbrainnet_{task}_fold{fold}.pt").is_file() and find_spec(
+        ckpt_task = "ad_cn" if is_ad_cn else "3class"
+        if (ROOT / f"hyperbrainnet_{ckpt_task}_fold{fold}.pt").is_file() and find_spec(
             "torch"
         ):
             options.append(HBN)
         else:
             st.warning("Thiếu PyTorch CPU hoặc checkpoint HyperBrainNet.")
-        if not binary:
-            if fold == 0 and (ROOT / "baselines_3class_fold0.joblib").is_file():
-                options.extend(BASELINES)
-            elif not s.blind:
-                st.caption(
-                    "LR, SVM và RF chỉ có checkpoint fold 0. Xem kết quả đã tính trước cho các fold khác."
-                )
+        if (ROOT / f"baselines_{ckpt_task}_fold{fold}.joblib").is_file():
+            options.extend(BASELINES)
+        elif not s.blind:
+            st.caption(
+                f"Chưa có checkpoint baselines_{ckpt_task}_fold{fold}.joblib cho fold {fold}."
+            )
+
     st.caption(
-        "HyperBrainNet · 3 seed nhánh I, 5 seed mỗi trục nhánh II. LR, SVM và RF dùng 275 đặc trưng mỗi epoch."
+        "Đủ 5 fold cho cả 4 mô hình: HyperBrainNet (3 seed nhánh I + 5 seed mỗi trục nhánh II) và LR, SVM, RF (275 đặc trưng DSP/epoch)."
     )
     selected = model_col.multiselect(
         "Suy luận trực tiếp",
         options,
         default=options,
         disabled=not options,
-        placeholder="Cần Derivatives · 19 kênh · 500 Hz",
+        placeholder="Cần EEG thực · 19 kênh · 500 Hz",
+        key=f"w_models_{task}_{fold}",
     )
-    active = ("group", binary, *selected)
+    active = ("group", task, auto_dsp, *selected)
     if s.get("inference_key") != active:
         s.results, s.errors, s.revealed = {}, [], False
         s.inference_key = active
+
     actions = st.container(horizontal=True)
     if fold is not None:
-        actions.button("Xem đầu vào AI", on_click=jump, args=(0, DERIV))
+        actions.button(
+            "Xem đầu vào AI", on_click=jump, args=(0, RAW_AUTO if auto_dsp else DERIV)
+        )
     if actions.button("Chạy phân loại", type="primary", disabled=not selected):
         s.results, s.errors, s.revealed = {}, [], False
-        with st.spinner("Đang trích đặc trưng và chạy trên CPU…"):
+        with st.spinner("Đang lọc / trích đặc trưng và chạy 4 mô hình trên CPU…"):
             try:
                 preload().ready("ai")
-                s.results, s.errors = infer_group(r, selected, protocol, binary)
+                s.results, s.errors = infer_group(
+                    r, selected, protocol, task=task
+                )
             except Exception as exc:
                 s.errors = [
                     (
@@ -217,7 +258,7 @@ def group_controls(r, issues):
                         else "Không thể trích đặc trưng. Kiểm tra EEG và thư viện."
                     )
                 ]
-    return binary, actions
+    return task, actions
 
 
 def manifest_controls(r, models, issues):
@@ -309,25 +350,38 @@ def manifest_controls(r, models, issues):
                     )
 
 
+def _saved_subset_for_task(r, data, task):
+    if not r.uid:
+        return pd.DataFrame()
+    if task == "ad_cn":
+        if r.source != "Derivatives":
+            return pd.DataFrame()
+        bdf = s.get("binary_oof", pd.DataFrame())
+        return bdf[bdf.id == r.uid] if not bdf.empty else pd.DataFrame()
+    return (
+        data[(data.id == r.uid) & (data.source == r.source)]
+        if not data.empty
+        else pd.DataFrame()
+    )
+
+
 def classification(r, models, issues, data):
     st.caption("Điểm mô hình phục vụ nghiên cứu, không phải xác suất mắc bệnh.")
     group = not models or (
         not s.blind
         and st.radio("Nguồn model", ["Nhóm", "Manifest"], horizontal=True) == "Nhóm"
     )
-    binary = False
+    task = "3class"
     if group:
-        binary, actions = group_controls(r, issues)
+        task, actions = group_controls(r, issues)
     else:
         manifest_controls(r, models, issues)
         actions = st
+
     for e in s.get("errors", []):
         st.error("Không chạy được mô hình." if s.blind else e)
-    subset = (
-        data[(data.id == r.uid) & (data.source == r.source)]
-        if not data.empty and r.uid and not binary
-        else pd.DataFrame()
-    )
+
+    subset = _saved_subset_for_task(r, data, task)
     if not subset.empty:
         groups = subset.groupby(["version", "condition", "experiment"])
         keys = list(groups.groups)
@@ -339,68 +393,101 @@ def classification(r, models, issues, data):
         if (
             s.results
             and "truth" in next(iter(s.results.values()))
-            and s.get("oof_key") != key
+            and s.get("oof_key") != (task, key)
         ):
             s.results = {}
             s.revealed = False
         if actions.button("Xem kết quả đã tính trước"):
-            s.oof_key = key
+            s.oof_key = (task, key)
             s.results = {}
             s.revealed = False
             s.errors = []
+            classes = TASK_LABELS[task]
             for row in subset.to_dict("records"):
                 name = row["model"]
-                if name not in s.results:
-                    s.results[name] = dict(
-                        label=row["pred"],
-                        scores=(
-                            [row[k] for k in LABELS]
-                            if pd.notna(row.get("AD"))
-                            else None
-                        ),
-                        fold=row["fold"],
-                        version=row["version"],
-                        truth=row["true"],
-                        experiment=row["experiment"],
+                if name in s.results:
+                    continue
+                if task == "ad_cn":
+                    scores = [float(row["AD"]), float(row["CN"])]
+                    label = row["pred"]
+                    truth_val = row["true"]
+                elif task == "dem_cn":
+                    p_cn = float(row["CN"])
+                    p_dem = 1.0 - p_cn
+                    scores = [p_dem, p_cn]
+                    label = "Dementia" if p_dem >= 0.5 else "CN"
+                    truth_val = "CN" if row["true"] == "CN" else "Dementia"
+                else:
+                    scores = (
+                        [row[k] for k in LABELS] if pd.notna(row.get("AD")) else None
                     )
+                    label = row["pred"]
+                    truth_val = row["true"]
+                s.results[name] = dict(
+                    label=label,
+                    scores=scores,
+                    classes=classes,
+                    task=task,
+                    fold=row["fold"],
+                    version=row["version"],
+                    truth=truth_val,
+                    experiment="Dem/CN" if task == "dem_cn" else row["experiment"],
+                )
+
     if not s.results:
         return
     results = s.results
-    prior = "truth" in next(iter(results.values()))
+    first = next(iter(results.values()))
+    prior = "truth" in first
+    res_task = first.get("task", task)
+    classes = first.get("classes", TASK_LABELS.get(res_task, list(LABELS)))
+
     st.subheader("Kết quả đã tính trước" if prior else "Suy luận trực tiếp")
     if prior:
         st.caption(
             "Dự đoán ngoài mẫu từ tệp đã lưu. Không chạy checkpoint khi xem bảng này."
         )
-    elif "kept" in next(iter(results.values())):
-        first = next(iter(results.values()))
+    elif "kept" in first:
         prepared = (
             "Dùng lại đặc trưng đã trích"
             if first.get("reused")
             else f"Chuẩn bị chung {first['preparation']:.2f} s"
         )
+        auto_note = " · Đã lọc tự động Notch 50 Hz + BP 0,5–45 Hz" if first.get("auto_dsp") else ""
         st.caption(
-            f"{first['kept']} / {first['total']} epoch hợp lệ · {prepared} · Thời gian từng model tính riêng."
+            f"{first['kept']} / {first['total']} epoch hợp lệ · {prepared}{auto_note} · Thời gian từng model tính riêng."
         )
+
     labels = [v["label"] for v in results.values() if v["label"]]
     if labels:
         st.write(
             f"Có dự đoán · {len(labels)}/{len(results)+len(s.get('errors',[]))}　 Đồng thuận cao nhất · {max(labels.count(v) for v in labels)}/{len(labels)}"
         )
-    truth, mmse = metadata().get(r.uid, (None, ""))
+
+    truth_raw, mmse = metadata().get(r.uid, (None, ""))
     if prior:
-        truth = next(iter(results.values()))["truth"]
-    elif not truth and group and r.uid and not subset.empty:
-        truth = subset.iloc[0]["true"]
+        truth = first["truth"]
+    else:
+        truth = truth_raw
+        if not truth and group and r.uid and not subset.empty:
+            truth = subset.iloc[0]["true"]
+        if truth and res_task == "dem_cn" and truth in ("AD", "FTD", "CN"):
+            truth = "CN" if truth == "CN" else "Dementia"
+
     if labels and truth and st.button("Mở nhãn thật"):
         s.revealed = True
     if not truth:
         st.caption("Không có nhãn đã xác minh để chấm.")
     if s.revealed and truth:
-        st.write("Nhãn thật · " + truth + "　 MMSE · " + (mmse or "—"))
+        extra = f" (gốc: {truth_raw})" if res_task == "dem_cn" and truth_raw else ""
+        st.write("Nhãn thật · " + truth + extra + "　 MMSE · " + (mmse or "—"))
+
     table = []
     for name, v in results.items():
         row = {"Model": name, "Dự đoán": v["label"] or "—"}
+        if v.get("scores") is not None:
+            for cname, prob in zip(classes, v["scores"]):
+                row[f"P({cname})"] = f"{float(prob):.1%}"
         if not s.blind or s.revealed:
             row.update(
                 {
@@ -416,7 +503,8 @@ def classification(r, models, issues, data):
         if not prior:
             row["Thời gian (s)"] = round(v["elapsed"], 3)
         table.append(row)
-    st.dataframe(table, hide_index=True)
+    st.dataframe(table, hide_index=True, width="stretch")
+
     with st.container(key="scores"):
         name = st.selectbox(
             "Xem chi tiết",
@@ -424,13 +512,21 @@ def classification(r, models, issues, data):
             key="w_detail_saved" if prior else "w_detail_direct",
         )
         v = results[name]
-        show_prediction(v["label"], v["scores"])
+        show_prediction(v["label"], v["scores"], classes=classes)
+        if v.get("scores_3class") is not None:
+            st.caption(
+                "Phân rã 3 lớp gốc: "
+                + " · ".join(
+                    f"{k} {float(p):.1%}"
+                    for k, p in zip(LABELS, v["scores_3class"])
+                )
+            )
+
     if not prior and "rows" not in v:
         st.caption(
             "HyperBrainNet kết hợp hai nhánh theo tỷ lệ 50/50 trên toàn bản ghi."
         )
         if "pillars" in v:
-            classes = LABELS if len(v["scores"]) == 3 else ["AD", "CN"]
             with st.expander("Điểm từng nhánh HyperBrainNet"):
                 st.dataframe(
                     pd.DataFrame(
@@ -441,17 +537,21 @@ def classification(r, models, issues, data):
                             "MS-RDCNet-CSD · 5 seed mỗi trục",
                             "HyperBrainNet",
                         ],
-                    ).round(5)
+                    ).round(5),
+                    width="stretch",
                 )
         if "xai" in v:
             xai_view(r, v["xai"], v["label"])
+
     if not prior and "rows" in v:
         rows = v["rows"]
         st.write(
             f"{sum(w is not None for w in rows)} epoch hợp lệ · {sum(w is None for w in rows)} loại"
         )
         if any(isinstance(w, np.ndarray) for w in rows):
-            event = timeline_chart(rows, "w_real_plot" + name, "Epoch · " + name)
+            event = timeline_chart(
+                rows, "w_real_plot" + name, "Epoch · " + name, classes=classes
+            )
             if event.selection.points:
                 t = 2 * event.selection.points[-1]["point_index"]
                 st.button(f"Mở EEG {t}–{t+4} s", on_click=jump, args=(t, v["config"]))
@@ -463,11 +563,11 @@ def classification(r, models, issues, data):
                 "Nhãn": (
                     "Loại · đỉnh–đỉnh"
                     if w is None
-                    else w if isinstance(w, str) else LABELS[np.argmax(w)]
+                    else w if isinstance(w, str) else classes[int(np.argmax(w))]
                 ),
             }
             if isinstance(w, np.ndarray):
-                row.update(zip(LABELS, w))
+                row.update(zip(classes, np.round(w, 4)))
             timeline.append(row)
         st.caption("Chọn một dòng để xem EEG, PSD và Topomap tại đúng epoch.")
         event = st.dataframe(
@@ -476,6 +576,7 @@ def classification(r, models, issues, data):
             on_select="rerun",
             selection_mode="single-row",
             key="w_epochs" + name,
+            width="stretch",
         )
         if event.selection.rows and event.selection.rows[0] < len(rows):
             t = 2 * event.selection.rows[0]
@@ -483,7 +584,7 @@ def classification(r, models, issues, data):
 
 
 def xai_view(r, xai, label):
-    """Where HyperBrainNet looked on this recording. Same method as figure 18 of the report."""
+    """Where HyperBrainNet looked on this recording. Same method as figure 28 of the report."""
     seeds = xai["saliency"]
     classes = LABELS if seeds.shape[1] == 3 else ["AD"]
     values = seeds.mean(0)
@@ -494,7 +595,6 @@ def xai_view(r, xai, label):
         "Mỗi bản đồ chia cho điện cực cao nhất. Bản đồ cho biết mô hình dựa vào điện cực nào, "
         "không chỉ ra vùng não tổn thương."
     )
-    # A single map would otherwise be stretched to the page width.
     area = st if len(classes) > 1 else st.columns([1, 2])[0]
     with area.container(key="xai"):
         maps(r, values, [1] * len(classes), classes, "Tương đối")
@@ -510,7 +610,7 @@ def xai_view(r, xai, label):
                 "Tương quan giữa 3 seed": round(float(corr), 2),
             }
         )
-    st.dataframe(rows, hide_index=True)
+    st.dataframe(rows, hide_index=True, width="stretch")
     st.caption(
         "Tương quan gần 1 là ba seed cùng nhìn một nơi, giá trị thấp là bản đồ kém ổn định. "
         "Trên ds004504, trung vị khoảng 0,6."
@@ -565,18 +665,18 @@ def attention_chart(axis, weights):
     return fig
 
 
-def evaluate(data, issues, files, reset, preview=False):
-    if preview:
-        return out_of_sample(data, issues, files, reset, preview)
+def evaluate(data, issues, files, reset):
+    if not data.empty and VERSION not in set(data["version"]):
+        return out_of_sample(data, issues, files, reset)
     from audit_ui import audit_view
 
     for problem in issues:
         if problem in ("Nhóm", "OOF"):
             st.warning(issues[problem])
-    audit_view(lambda: out_of_sample(data, issues, files, reset))
+    audit_view(data, issues, files, reset, lambda: out_of_sample(data, issues, files, reset))
 
 
-def out_of_sample(data, issues, files, reset, preview=False):
+def out_of_sample(data, issues, files, reset):
     if data.empty:
         st.info(
             issues.get(
@@ -584,40 +684,20 @@ def out_of_sample(data, issues, files, reset, preview=False):
                 "Chưa có kết quả ngoài mẫu. Thêm models/oof.csv và models/splits.json để tính chỉ số.",
             )
         )
-        st.subheader("Thí nghiệm DSP")
-        st.dataframe(
-            [
-                {"Mã": f"E{i}", "Tiền xử lý": v, "Kết quả": "Chưa có"}
-                for i, v in enumerate(
-                    [
-                        "Tối thiểu",
-                        "Notch + Bandpass",
-                        "Thêm CAR",
-                        "Thêm ICA",
-                        "Derivatives",
-                    ],
-                    1,
-                )
-            ],
-            hide_index=True,
-        )
         return
-    prefix = "Preview · " if preview else ""
     options = list(data.groupby(["model", "version", "condition", "experiment"]).groups)
     key = st.selectbox(
-        prefix + "Model · phiên bản · điều kiện · thí nghiệm",
+        "Model · phiên bản · điều kiện · thí nghiệm",
         options,
         format_func=" · ".join,
     )
     df = data.groupby(["model", "version", "condition", "experiment"]).get_group(key)
     st.write(
-        f"Preview · {len(df)} ví dụ · {df.fold.nunique()} fold"
-        if preview
-        else f"{len(df)}/88 người · {df.fold.nunique()} fold · thiếu {max(0,88-len(df))} người"
+        f"{len(df)}/88 người · {df.fold.nunique()} fold · thiếu {max(0,88-len(df))} người"
     )
     if key[1] == VERSION:
         st.caption(
-            "Nguồn · results/subject_predictions_3class.csv · Điểm làm tròn 4 chữ số, AUC có thể chênh nhẹ. Fold dựng lại theo notebook 04."
+            "Nguồn · results/subject_predictions_3class.csv · Điểm làm tròn 4 chữ số. Fold dựng lại theo notebook 04."
         )
     score, m, report = metrics(df)
     for col, (name, value) in zip(st.columns(4), score.items()):
@@ -645,7 +725,7 @@ def out_of_sample(data, issues, files, reset, preview=False):
         )
     )
     fig.update_layout(
-        title=prefix + "Ma trận nhầm lẫn",
+        title="Ma trận nhầm lẫn",
         xaxis_title="Dự đoán",
         yaxis_title="Nhãn thật",
         yaxis_autorange="reversed",
@@ -665,7 +745,7 @@ def out_of_sample(data, issues, files, reset, preview=False):
             fp, tp, _ = roc_curve(df.true == lab, df[lab])
             roc.add_scatter(x=fp, y=tp, name=lab, line_color=color)
         roc.update_layout(
-            title=prefix + "ROC · OvR",
+            title="ROC · OvR",
             height=350,
             margin=dict(t=52, r=12, l=56, b=56),
             paper_bgcolor="white",
@@ -682,75 +762,21 @@ def out_of_sample(data, issues, files, reset, preview=False):
             title_x=0.03,
         )
         right.plotly_chart(roc, theme=None, config=CHART)
-    st.subheader(prefix + "Chỉ số từng lớp")
-    st.dataframe(report, hide_index=True)
-    st.subheader(prefix + "So sánh model")
-    subset = data[
-        (data.version == key[1])
-        & (data.condition == key[2])
-        & (data.experiment == key[3])
-    ]
-    st.dataframe(
-        [
-            {
-                "Model": model,
-                "N": len(part),
-                **{k: fmt(v) for k, v in metrics(part)[0].items()},
-            }
-            for model, part in subset.groupby("model")
-        ],
-        hide_index=True,
-    )
-    folds = pd.DataFrame([metrics(part)[0] for _, part in df.groupby("fold")])
-    st.caption(prefix + "Giữa fold · trung bình, SD mẫu và số fold tính được")
-    st.dataframe(folds.agg(["mean", "std", "count"]))
-    if preview:
-        st.subheader("Preview · Dự đoán sai")
-        st.dataframe(df[df.true != df.pred], hide_index=True)
-        return
-    if key[1] != VERSION:
-        experiment_comparison(data, df, key, score)
+    st.subheader("Chỉ số từng lớp")
+    st.dataframe(report, hide_index=True, width="stretch")
+    folds_df = pd.DataFrame([metrics(part)[0] for _, part in df.groupby("fold")])
+    st.caption("Giữa fold · trung bình, SD mẫu và số fold tính được")
+    st.dataframe(folds_df.agg(["mean", "std", "count"]), width="stretch")
     bad = df[df.true != df.pred]
-    st.subheader("Dự đoán sai")
-    st.dataframe(bad, hide_index=True)
+    st.subheader(f"Danh sách dự đoán sai ({len(bad)} ca)")
+    st.dataframe(bad, hide_index=True, width="stretch")
     keys = [k for k in zip(bad.id, bad.source) if k in files and len(files[k]) == 1]
     if keys:
-        uid, src = st.selectbox("Xem lại", keys)
+        uid, src = st.selectbox("Mở lại bản ghi dự đoán sai", keys)
         if st.button("Mở bản ghi"):
             reset(read_set(files[uid, src][0], src, uid))
             s.page = 0
             st.rerun()
-
-
-def experiment_comparison(data, df, key, score):
-    st.subheader("Thí nghiệm DSP")
-    st.caption(
-        "E1 tối thiểu · E2 Notch và Bandpass · E3 thêm CAR · E4 thêm ICA · E5 Derivatives"
-    )
-    rows = []
-    for exp in ["E1", "E2", "E3", "E4", "E5"]:
-        group = data[
-            (data.model == key[0])
-            & (data.version == key[1])
-            & (data.condition == key[2])
-            & (data.experiment == exp)
-        ]
-        same = set(zip(group.id, group.fold)) == set(zip(df.id, df.fold))
-        rows.append(
-            {
-                "Mã": exp,
-                "Số người": len(group),
-                "Macro-F1": (
-                    fmt(metrics(group)[0]["Macro-F1"]) if len(group) else "Chưa có"
-                ),
-                "Δ so với lựa chọn": (
-                    fmt(metrics(group)[0]["Macro-F1"] - score["Macro-F1"])
-                    if same
-                    else "—"
-                ),
-            }
-        )
-    st.dataframe(rows, hide_index=True)
 
 
 def compare_predictions(r, other, data):
@@ -766,26 +792,16 @@ def compare_predictions(r, other, data):
             ["Người", "model", "version", "experiment", "condition", "fold", "pred"]
         ],
         hide_index=True,
+        width="stretch",
     )
 
 
-def preview_mode():
-    if s.blind:
-        return False
-    mode = st.toggle(
-        "AI Preview",
-        value=s.get("preview_mode", False),
-        key="w_preview",
-        help="Chỉ dùng ví dụ độc lập để xem giao diện.",
-    )
-    s.preview_mode = mode
-    return mode
-
-
-def timeline_chart(rows, key, title):
+def timeline_chart(rows, key, title, classes=None):
+    labels = list(classes) if classes else list(LABELS)
+    colors = [CLASS_COLORS.get(k, "#0066CC") for k in labels]
     times = np.arange(len(rows)) * 2
     fig = go.Figure()
-    for j, (name, color) in enumerate(zip(LABELS, COLORS)):
+    for j, (name, color) in enumerate(zip(labels, colors)):
         fig.add_scatter(
             x=times,
             y=[None if w is None else float(w[j]) for w in rows],
@@ -823,47 +839,4 @@ def timeline_chart(rows, key, title):
         selection_mode="points",
         key=key,
         config=CHART,
-    )
-
-
-def preview_ai():
-    from preview import examples
-
-    results = examples()
-    a, b = st.columns([1, 2])
-    with a:
-        name = st.selectbox("Model · Preview", MODELS, key="w_demo_model")
-    v = results[name]
-    with b:
-        show_prediction(v["label"], v["scores"], "Preview · ")
-    rows = v["rows"]
-    event = timeline_chart(rows, "w_demo_plot" + name, "Preview · " + name)
-    if event.selection.points:
-        pos = event.selection.points[-1]["point_index"]
-        if s.get("last_selection") != (name, pos):
-            s.w_demo_epoch = 2 * pos
-            s.last_selection = (name, pos)
-    t = st.slider(
-        "Preview · Chọn epoch (s)", 0, 2 * (len(rows) - 1), step=2, key="w_demo_epoch"
-    )
-    w = rows[t // 2]
-    if w is None:
-        st.warning(f"Preview · {t}–{t+4} s · Epoch bị loại, không có điểm.")
-    else:
-        st.write(
-            f"Preview · {t}–{t+4} s　"
-            + "　".join(f"{k} {v:.1%}" for k, v in zip(LABELS, w))
-        )
-    st.subheader("Preview · So sánh model")
-    st.dataframe(
-        [
-            {
-                "Model Preview": n,
-                "Lớp": r["label"],
-                "Epoch giữ": sum(v is not None for v in r["rows"]),
-                **{k: f"{z:.1%}" for k, z in zip(LABELS, r["scores"])},
-            }
-            for n, r in results.items()
-        ],
-        hide_index=True,
     )

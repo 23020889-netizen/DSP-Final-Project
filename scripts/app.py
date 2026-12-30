@@ -41,7 +41,6 @@ def reset(record=None, blind=False):
         results={},
         errors=[],
         revealed=False,
-        preview_mode=False,
         last_selection=None,
         applied=None,
         other=None,
@@ -107,12 +106,9 @@ def load(fn):
 
 
 # Every page in every mode is a separate view, so none of them leaves elements in another.
-view_mode = 2 if s.blind else int(s.get("w_preview", s.preview_mode))
-with slot(view_mode * len(pages) + s.page, 3 * len(pages)):
-    if s.page in (3, 5) and not s.blind:
-        title, preview_control = st.columns([3, 1], vertical_alignment="center")
-        title.title(pages[s.page])
-    elif s.page:
+view_mode = 1 if s.blind else 0
+with slot(view_mode * len(pages) + s.page, 2 * len(pages)):
+    if s.page:
         st.title(pages[s.page])
     else:
         heading, source_button = st.columns([3, 1], vertical_alignment="center")
@@ -187,22 +183,6 @@ with slot(view_mode * len(pages) + s.page, 3 * len(pages)):
                     )
                 )
     r = s.rec
-    if s.page in (3, 5) and not s.blind:
-        from ai_ui import preview_mode, preview_ai
-
-        with preview_control:
-            preview_enabled = preview_mode()
-        if preview_enabled:
-            st.html(
-                '<div class="preview-note"><b>Preview</b>　Dữ liệu minh họa độc lập · Không dùng EEG đang mở · Không phải kết quả nghiên cứu</div>'
-            )
-            if s.page == 3:
-                preview_ai()
-            else:
-                from preview import dashboard
-
-                evaluate(dashboard(), {}, {}, None, preview=True)
-            st.stop()
     if s.page == 5 and not s.blind:
         try:
             evaluate(data, issues, files, reset)

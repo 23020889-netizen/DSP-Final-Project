@@ -1,7 +1,8 @@
-"""NeuroScope adapter for the team's ds004504 artifacts from commit 149aacf."""
+"""NeuroScope adapter for the team's ds004504 artifacts."""
 
 from dataclasses import dataclass
 import hashlib
+import math
 import warnings
 from io import BytesIO
 from pathlib import Path
@@ -17,11 +18,17 @@ from team_adapter import epoch_mask, extract_subject_features, resample_eeg
 VERSION = "ds004504 · 149aacf"
 HBN = "HyperBrainNet"
 BASELINES = {"LR": "Logistic Regression", "SVM": "SVM (RBF)", "RF": "Random Forest"}
+TASK_LABELS = {
+    "3class": list(LABELS),
+    "ad_cn": ["AD", "CN"],
+    "dem_cn": ["Dementia", "CN"],
+}
 HASHES = {
     path: digest
     for digest, path in (
         line.split()
         for line in Path(__file__).with_name("research.sha256").read_text().splitlines()
+        if line.strip()
     )
 }
 
@@ -32,7 +39,7 @@ def verified(path):
     if path.endswith((".csv", ".json")):
         content = content.replace(b"\r\n", b"\n")
     require(
-        hashlib.sha256(content).hexdigest() == HASHES[path],
+        path in HASHES and hashlib.sha256(content).hexdigest() == HASHES[path],
         "Tệp khác bản đã kiểm chứng · " + path,
     )
     return BytesIO(content)
@@ -143,6 +150,38 @@ def cohort():
     )
 
 
+def binary_oof_table(two_folds):
+    """Load verified per-subject AD vs CN OOF probabilities (65 subjects, 4 models)."""
+    p = pd.read_csv(verified("results/subject_predictions_ad_cn.csv")).set_index(
+        "participant_id"
+    )
+    tables = []
+    for model, suffix in [
+        (HBN, HBN),
+        ("LR", "Logistic"),
+        ("SVM", "SVM"),
+        ("RF", "Random"),
+    ]:
+        p_ad = p["P_AD_" + suffix].to_numpy(dtype=float)
+        df = pd.DataFrame(
+            dict(
+                id=p.index,
+                model=model,
+                version=VERSION,
+                condition="Derivatives",
+                experiment="AD/CN",
+                source="Derivatives",
+                fold=p.index.map(two_folds).astype(str),
+                true=p.True_Label.values,
+                pred=p["Pred_" + suffix].values,
+                AD=p_ad,
+                CN=1.0 - p_ad,
+            )
+        )
+        tables.append(df)
+    return pd.concat(tables, ignore_index=True)
+
+
 @dataclass(frozen=True)
 class GroupDSP:
     source: str
@@ -153,12 +192,23 @@ class GroupDSP:
 
 
 DERIV = GroupDSP("Derivatives")
+RAW_AUTO = GroupDSP("Raw")
 
 
-def check_record(r, source):
+def check_record(r, source=None):
     from src.dsp_pipeline import STD_CHANNELS
 
-    require(r.source == source, "Cần bản ghi Derivatives của ds004504.")
+    if source is not None:
+        require(r.source == source, f"Cần bản ghi {source} của ds004504.")
+    else:
+        require(
+            r.source != "Mô phỏng",
+            "Không phân loại bệnh trên EEG mô phỏng. Mở EEG thật ở Tổng quan hoặc vào Đánh giá để xem kết quả đã lưu.",
+        )
+        require(
+            r.source in ("Derivatives", "Raw"),
+            "Chỉ hỗ trợ EEG thực (Raw hoặc Derivatives).",
+        )
     require(r.fs == 500 and r.sec >= 4, "Cần EEG 500 Hz dài ít nhất 4 giây.")
     require(
         not r.flat and set(r.names) == set(STD_CHANNELS),
@@ -166,22 +216,35 @@ def check_record(r, source):
     )
 
 
-def check_filtered(r):
-    """
-    Uploads carry whatever source the user picked. ds004504 Derivatives are band-passed to 0.5-45 Hz,
-    so almost nothing is left above 46 Hz. Power 46-100 Hz over 1-40 Hz, median of the channels, on the
-    88 + 88 recordings: Derivatives <= 0.0006, Raw >= 0.028.
-    """
+def _high_freq_ratio(r):
     from scipy.signal import welch
 
     if not hasattr(r, "_high_ratio"):
         f, p = welch(r.x, r.fs, nperseg=int(2 * r.fs), axis=-1)
         high = p[:, (f >= 46) & (f <= 100)].sum(1)
-        r._high_ratio = np.median(high / p[:, (f >= 1) & (f <= 40)].sum(1))
+        low = np.maximum(p[:, (f >= 1) & (f <= 40)].sum(1), 1e-18)
+        r._high_ratio = float(np.median(high / low))
+    return r._high_ratio
+
+
+def check_filtered(r):
+    """
+    ds004504 Derivatives are band-passed to 0.5-45 Hz, leaving almost no energy above 46 Hz.
+    Ratio of 46-100 Hz over 1-40 Hz (channel median): Derivatives <= 0.0006, Raw >= 0.028.
+    """
     require(
-        r._high_ratio < 0.004,
+        _high_freq_ratio(r) < 0.004,
         "Tệp còn nhiều năng lượng trên 45 Hz nên giống EEG Raw. AI chỉ nhận Derivatives đã lọc 0,5–45 Hz.",
     )
+
+
+def needs_auto_dsp(r):
+    """Return True if a recording is Raw or an unfiltered external upload (>45 Hz energy)."""
+    if r.source == "Raw":
+        return True
+    if not r.uid and _high_freq_ratio(r) >= 0.004:
+        return True
+    return False
 
 
 def pipeline(r, config):
@@ -216,6 +279,37 @@ def pipeline(r, config):
     return r.x, y, 250, info
 
 
+def auto_dsp_for_ai(r):
+    """
+    For Raw recordings or unfiltered external uploads, apply zero-phase Notch 50 Hz (Q=30)
+    + Butterworth 0.5-45 Hz SOS while preserving the original reference (A1-A2) so Log-PSD
+    aligns with official Derivatives (r = 0.9887), then polyphase resample to 250 Hz.
+    """
+    from scipy.signal import resample_poly
+    from src.dsp_pipeline import STD_CHANNELS, apply_notch, apply_bandpass
+
+    check_record(r, None)
+    order = [r.names.index(ch) for ch in STD_CHANNELS]
+    x = r.x[order]
+    x_flt = apply_bandpass(
+        apply_notch(x, fs=r.fs, f0=50.0, q=30.0),
+        fs=r.fs,
+        lowcut=0.5,
+        highcut=45.0,
+        order=4,
+    )
+    fs_int = int(round(r.fs))
+    if fs_int == 500:
+        y = resample_eeg(x_flt)
+    else:
+        g = math.gcd(250, fs_int)
+        y = resample_poly(x_flt, up=250 // g, down=fs_int // g, axis=-1).astype(
+            np.float32
+        )
+    require(np.isfinite(y).all(), "Đầu ra lọc tự động DSP không hữu hạn.")
+    return y
+
+
 def windows(y):
     frames = np.lib.stride_tricks.sliding_window_view(y, 1000, axis=1)[
         :, ::500
@@ -233,6 +327,26 @@ def inputs(r, expected=None):
         expected is None or keep.sum() == expected,
         "Số epoch khác metadata. Kiểm tra đúng bản ghi Derivatives.",
     )
+    epochs = frames[keep]
+    require(
+        len(epochs) and np.max(np.abs(epochs)) <= np.finfo(np.float16).max,
+        "Biên độ không phù hợp.",
+    )
+    features = np.vstack(
+        [extract_epoch_features(epochs[i : i + 32]) for i in range(0, len(epochs), 32)]
+    )
+    require(
+        features.shape == (len(epochs), 275) and np.isfinite(features).all(),
+        "Sai 275 đặc trưng DSP.",
+    )
+    return epochs, features, keep
+
+
+def inputs_raw_auto(r):
+    from src.features import extract_epoch_features
+
+    y_std = auto_dsp_for_ai(r)
+    frames, keep = windows(y_std)
     epochs = frames[keep]
     require(
         len(epochs) and np.max(np.abs(epochs)) <= np.finfo(np.float16).max,
@@ -292,78 +406,149 @@ def hyperbrainnet(feat, fold, binary=False, *, return_pillars=False):
     return (fused, (first, second)) if return_pillars else fused
 
 
-def infer_group(r, selected, protocol, binary=False):
-    """Share extraction between models in a single request."""
+def _collapse_dem_cn(scores_3c):
+    """Collapse [P(AD), P(FTD), P(CN)] -> [P(Dementia), P(CN)]."""
+    arr = np.asarray(scores_3c, dtype=float)
+    p_cn = float(arr[2])
+    return np.array([1.0 - p_cn, p_cn], dtype=float)
+
+
+def infer_group(r, selected, protocol, binary=False, task=None):
+    """
+    Share extraction between models in a single request.
+    Supports:
+      - task='3class' (AD / FTD / CN, 5 folds for HyperBrainNet + LR/SVM/RF)
+      - task='ad_cn'  (AD / CN, 5 folds for HyperBrainNet + LR/SVM/RF)
+      - task='dem_cn' (Dementia vs CN derived from 3-class P(AD)+P(FTD) vs P(CN))
+      - Raw & unfiltered external uploads via automatic Notch 50 Hz + BP 0.5-45 Hz (A1-A2)
+    """
     import joblib
     from threadpoolctl import threadpool_limits
 
+    if task is None:
+        task = "ad_cn" if binary else "3class"
+    require(task in TASK_LABELS, "Bài toán không hợp lệ.")
+    is_ad_cn = task == "ad_cn"
+    is_dem_cn = task == "dem_cn"
+    classes = TASK_LABELS[task]
+
     counts, three, two = protocol
-    check_record(r, "Derivatives")
-    if not r.uid:
-        check_filtered(r)
-    fold = (two if binary else three).get(r.uid) if r.uid else 0
-    require(fold is not None, "Không có fold kiểm tra phù hợp.")
+    check_record(r, None)
+    auto_dsp = needs_auto_dsp(r)
+    fold = (two if is_ad_cn else three).get(r.uid) if r.uid else 0
+    require(fold is not None, "Không có fold kiểm tra cho bản ghi ở bài toán này.")
     require(
-        selected and set(selected) <= ({HBN} if binary or fold else {HBN, *BASELINES}),
-        "Model không có checkpoint cho fold này.",
+        selected and set(selected) <= {HBN, *BASELINES},
+        "Model không hợp lệ.",
     )
+
     start = perf_counter()
-    expected = counts.get(r.uid)
-    reused, epochs = hasattr(r, "_features"), None
+    expected = None if auto_dsp else counts.get(r.uid)
+    feat_key = (r.source, auto_dsp)
+    reused = getattr(r, "_features_key", None) == feat_key and hasattr(r, "_features")
+    epochs = None
     if not reused:
-        # Features depend on the read-only EEG alone, so they stay with the record (about 1 MB).
-        epochs, features, keep = inputs(r, expected)
+        # Features depend on the read-only EEG alone, so they stay with the record (~1 MB).
+        epochs, features, keep = inputs_raw_auto(r) if auto_dsp else inputs(r, expected)
         r._features = features, keep
+        r._features_key = feat_key
+        if hasattr(r, "_subject"):
+            delattr(r, "_subject")
     features, keep = r._features
     preparation = perf_counter() - start
+
     outputs, errors = {}, []
     bundle = None
+    baseline_file = (
+        f"models/baselines_ad_cn_fold{fold}.joblib"
+        if is_ad_cn
+        else f"models/baselines_3class_fold{fold}.joblib"
+    )
+    exp_tag = (
+        "Raw → Notch+BP"
+        if auto_dsp
+        else ("AD/CN" if is_ad_cn else ("Dem/CN" if is_dem_cn else "E5"))
+    )
+
     for name in selected:
         tick = perf_counter()
         try:
             entry = dict(
                 fold=str(fold),
                 version=VERSION,
-                experiment="AD/CN" if binary else "E5",
-                config=DERIV,
+                experiment=exp_tag,
+                config=RAW_AUTO if auto_dsp else DERIV,
                 kept=int(keep.sum()),
                 total=len(keep),
                 preparation=preparation,
                 reused=reused,
+                auto_dsp=auto_dsp,
+                task=task,
+                classes=classes,
             )
             if name == HBN:
                 import torch  # Load OpenMP before entering threadpool_limits.
 
                 require(len(features) >= 6, "Cần ít nhất 6 epoch cho HyperBrainNet.")
                 if not hasattr(r, "_subject") and epochs is None:
-                    epochs = inputs(r, expected)[0]
+                    epochs = (inputs_raw_auto(r) if auto_dsp else inputs(r, expected))[0]
                 with threadpool_limits(limits=1):
                     if not hasattr(r, "_subject"):
                         r._subject = extract_subject_features(epochs, features)
                     feat = r._subject
-                    scores, entry["pillars"] = hyperbrainnet(
-                        feat, fold, binary, return_pillars=True
+                    raw_scores, raw_pillars = hyperbrainnet(
+                        feat, fold, is_ad_cn, return_pillars=True
                     )
-                    entry["xai"] = explain(feat, fold, r.names, binary)
-                label = (["AD", "CN"] if binary else LABELS)[np.argmax(scores)]
+                    entry["xai"] = explain(feat, fold, r.names, is_ad_cn)
+                if is_dem_cn:
+                    scores = _collapse_dem_cn(raw_scores)
+                    entry["pillars"] = tuple(_collapse_dem_cn(p) for p in raw_pillars)
+                    entry["scores_3class"] = raw_scores
+                else:
+                    scores = raw_scores
+                    entry["pillars"] = raw_pillars
+                label = classes[int(np.argmax(scores))]
             else:
                 if bundle is None:
-                    bundle = joblib.load(
-                        verified("models/baselines_3class_fold0.joblib")
-                    )
+                    bundle = joblib.load(verified(baseline_file))
                 model = bundle[BASELINES[name]]
-                require(
-                    model.n_features_in_ == 275
-                    and np.array_equal(model.classes_, [0, 1, 2]),
-                    "Sai cấu hình baseline.",
-                )
+                require(model.n_features_in_ == 275, "Sai cấu hình baseline.")
                 if name == "RF":
                     model.n_jobs = 1
-                pred = align(model.predict_proba(features), LABELS)
-                rows = [None] * len(keep)
-                for i, v in zip(np.flatnonzero(keep), pred, strict=True):
-                    rows[i] = v
-                label, scores = aggregate(rows)
+                proba = model.predict_proba(features)
+                if is_ad_cn:
+                    require(
+                        np.array_equal(model.classes_, [0, 1]),
+                        "Sai thứ tự lớp baseline AD/CN.",
+                    )
+                    # Notebook 04: y=1 is AD, y=0 is CN -> reorder to [AD, CN]
+                    pred = np.column_stack([proba[:, 1], proba[:, 0]])
+                    rows = [None] * len(keep)
+                    for i, v in zip(np.flatnonzero(keep), pred, strict=True):
+                        rows[i] = v
+                    scores = pred.mean(axis=0)
+                    label = classes[int(np.argmax(scores))]
+                else:
+                    require(
+                        np.array_equal(model.classes_, [0, 1, 2]),
+                        "Sai thứ tự lớp baseline 3 lớp.",
+                    )
+                    pred3 = align(proba, LABELS)
+                    if is_dem_cn:
+                        pred2 = np.column_stack(
+                            [pred3[:, 0] + pred3[:, 1], pred3[:, 2]]
+                        )
+                        rows = [None] * len(keep)
+                        for i, v in zip(np.flatnonzero(keep), pred2, strict=True):
+                            rows[i] = v
+                        scores = pred2.mean(axis=0)
+                        label = classes[int(np.argmax(scores))]
+                        entry["scores_3class"] = pred3.mean(axis=0)
+                    else:
+                        rows = [None] * len(keep)
+                        for i, v in zip(np.flatnonzero(keep), pred3, strict=True):
+                            rows[i] = v
+                        label, scores = aggregate(rows)
                 entry["rows"] = rows
             outputs[name] = dict(
                 entry, label=label, scores=scores, elapsed=perf_counter() - tick

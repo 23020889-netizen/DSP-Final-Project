@@ -72,7 +72,6 @@ def test_locks(cohort, monkeypatch):
     r = simulate()
     for bad in [
         r,
-        replace(r, source="Raw"),
         replace(r, source="Derivatives", fs=250),
         replace(r, source="Derivatives", uid="sub-001"),
         replace(r, source="Derivatives", uid="sub-unknown"),
@@ -124,13 +123,32 @@ def test_explanations_follow_the_channel_order():
         assert sum(weights.values()) == pytest.approx(1, abs=1e-5)
 
 
-def test_raw_upload_labelled_as_derivatives_is_locked(cohort):
+def test_raw_and_unfiltered_upload_use_auto_dsp(cohort):
     _, *protocol = cohort
-    raw = replace(simulate(), source="Derivatives", uid="")
+    unfiltered_upload = replace(simulate(), source="Derivatives", uid="")
+    assert group.needs_auto_dsp(unfiltered_upload)
     with pytest.raises(Problem, match="giống EEG Raw"):
-        group.infer_group(raw, ["LR"], protocol)
-    filtered = replace(raw, x=dsp.apply_bandpass(dsp.apply_notch(raw.x)))
+        group.check_filtered(unfiltered_upload)
+    out, errs = group.infer_group(unfiltered_upload, ["LR"], protocol, task="3class")
+    assert not errs and out["LR"]["auto_dsp"] is True
+    assert out["LR"]["label"] in LABELS and np.isclose(sum(out["LR"]["scores"]), 1.0)
+
+    raw_rec = replace(simulate(), source="Raw", uid="")
+    assert group.needs_auto_dsp(raw_rec)
+    out_dem, errs_dem = group.infer_group(raw_rec, ["LR", "SVM", "RF"], protocol, task="dem_cn")
+    assert not errs_dem and set(out_dem) == {"LR", "SVM", "RF"}
+    for v in out_dem.values():
+        assert v["auto_dsp"] is True and v["label"] in ("Dementia", "CN")
+        assert np.isclose(sum(v["scores"]), 1.0)
+
+    out_ac, errs_ac = group.infer_group(raw_rec, ["LR", "SVM", "RF"], protocol, task="ad_cn")
+    assert not errs_ac and set(out_ac) == {"LR", "SVM", "RF"}
+    for v in out_ac.values():
+        assert v["label"] in ("AD", "CN") and np.isclose(sum(v["scores"]), 1.0)
+
+    filtered = replace(unfiltered_upload, x=dsp.apply_bandpass(dsp.apply_notch(unfiltered_upload.x)))
     group.check_filtered(filtered)
+    assert not group.needs_auto_dsp(filtered)
 
 
 @pytest.mark.skipif(not datasets(), reason="Cần dữ liệu ds004504")
